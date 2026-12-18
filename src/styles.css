@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+:root {
+  /* SiYuan Daylight — calm stone/paper with iconic red-coral #d23f31 */
+  --sy-bg: #f6f5f2;
+  --sy-surface: #ffffff;
+  --sy-surface-subtle: #efeee9;
+  --sy-surface-hover: #e7e5de;
+  --sy-border: #e2dfd8;
+  --sy-border-strong: #ccc8be;
+
+  --sy-text: #1f2329;
+  --sy-text-secondary: #434852;
+  --sy-muted: #707682;
+
+  --sy-accent: #d23f31;
+  --sy-accent-hover: #b83225;
+  --sy-accent-soft: rgba(210, 63, 49, 0.1);
+  --sy-accent-ring: rgba(210, 63, 49, 0.28);
+
+  --sy-blue: #2563eb;
+  --sy-blue-soft: rgba(37, 99, 235, 0.1);
+  --sy-emerald: #059669;
+  --sy-emerald-soft: rgba(5, 150, 105, 0.11);
+  --sy-amber: #d97706;
+  --sy-amber-soft: rgba(217, 119, 6, 0.11);
+  --sy-violet: #7c3aed;
+  --sy-violet-soft: rgba(124, 58, 237, 0.1);
+
+  --sy-code-bg: #1e2028;
+  --sy-code-text: #e6edf3;
+  --sy-shadow-popover: 0 12px 28px -8px rgba(24, 24, 27, 0.18), 0 2px 6px rgba(24, 24, 27, 0.08);
+}
+
+:root[data-theme='dark'] {
+  /* SiYuan Midnight — deep calm slate with luminous red-coral */
+  --sy-bg: #15171b;
+  --sy-surface: #1d2026;
+  --sy-surface-subtle: #252932;
+  --sy-surface-hover: #2d323e;
+  --sy-border: #2c313c;
+  --sy-border-strong: #3e4554;
+
+  --sy-text: #edf0f5;
+  --sy-text-secondary: #c5cbd6;
+  --sy-muted: #8b93a3;
+
+  --sy-accent: #e55345;
+  --sy-accent-hover: #f0675a;
+  --sy-accent-soft: rgba(229, 83, 69, 0.17);
+  --sy-accent-ring: rgba(229, 83, 69, 0.36);
+
+  --sy-blue: #60a5fa;
+  --sy-blue-soft: rgba(96, 165, 250, 0.16);
+  --sy-emerald: #34d399;
+  --sy-emerald-soft: rgba(52, 211, 153, 0.16);
+  --sy-amber: #fbbf24;
+  --sy-amber-soft: rgba(251, 191, 36, 0.16);
+  --sy-violet: #a78bfa;
+  --sy-violet-soft: rgba(167, 139, 250, 0.16);
+
+  --sy-code-bg: #101217;
+  --sy-code-text: #e2e8f0;
+  --sy-shadow-popover: 0 14px 32px -6px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--sy-bg);
+  color: var(--sy-text);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    'Noto Sans SC',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.font-mono {
+  font-family:
+    'JetBrains Mono',
+    'Fira Code',
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+}
+
+/* SiYuan focused block pulse */
+@keyframes syBlockFlash {
+  0% {
+    box-shadow: 0 0 0 2px var(--sy-accent);
+    background-color: var(--sy-accent-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.sy-block-highlight {
+  animation: syBlockFlash 1.4s ease-out;
+}
+
+/* Subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--sy-border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--sy-muted);
+}

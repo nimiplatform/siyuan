@@ -1,0 +1,78 @@
+schema_version: 2
+manifest_role: submitted-input
+profile: standalone
+app_id: io.github.nimiplatform.siyuan
+public_slug: siyuan
+carriers:
+  - managed-web
+  - web
+routing_mode: spa
+surface_tone: auto
+access_mode: guest-preview
+locales:
+  en:
+    display_name: SiYuan
+    summary: Local-first block-level PKM workstation with hierarchical notebooks, stable Block IDs, ((block-ref)) and [[wiki-link]] backlinks, an interactive SVG Knowledge Graph, SQL-like Query Studio, FSRS Flashcards, offline JSON/Markdown export, and on-demand AI synthesis.
+  zh:
+    display_name: 思源笔记
+    summary: 本地优先的块级双链个人知识库工作台，支持笔记本与文档树、稳定块 ID、((块引用)) 与 [[双链]] 实时预览和反链、交互式 SVG 知识图谱、类 SQL 块查询、FSRS 间隔复习闪卡、离线 JSON/Markdown 导入导出与按需 AI 知识综合。
+app_access:
+  - runtime.consume
+  - integration.provide
+ai_slots:
+  - slot_id: knowledge_synthesizer
+    capability_contract: text.generate
+    label: AI Knowledge Graph & Note Synthesizer
+    description: Synthesizes interlinked Zettelkasten block notes grounded in your existing notebooks and Block IDs, and extracts FSRS spaced-repetition flashcards from the active document on demand.
+    required: true
+remote_access:
+  mode: direct
+storage_policy:
+  kind: nimi-mediated-default
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build
+  test_command: pnpm run test:app
+  targets:
+    desktop-universal:
+      payload_path: dist/renderer
+      runtime_entry: payload/index.html
+      build_command: pnpm run build
+    web:
+      payload_path: dist-web
+      runtime_entry: payload/index.html
+      build_command: pnpm run build:web
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:4495
+  web:
+    command: pnpm run dev:web
+    local_port: 4495
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: present
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: present
+        export_visible_marking: absent
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: false
+    telemetry: []
+    third_party_account: none
+    user_content_sharing: none
+    commercial_features: []
+    sensitive_data_categories: []
+  high_impact_decision_uses: []
+metadata:
+  icon: assets/icon.png
+  author: SiYuan contributors (siyuan-note/siyuan); Nimi adaptation contributors
+  homepage_url: https://github.com/nimiplatform/siyuan
+  support_url: https://github.com/nimiplatform/siyuan/issues
