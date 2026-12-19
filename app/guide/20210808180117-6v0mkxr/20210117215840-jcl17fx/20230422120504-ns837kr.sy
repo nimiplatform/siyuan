@@ -1,0 +1,610 @@
+{
+	"ID": "20230422120504-ns837kr",
+	"Spec": "2",
+	"Type": "NodeDocument",
+	"Properties": {
+		"id": "20230422120504-ns837kr",
+		"title": "Data Availability Guarantee",
+		"type": "doc",
+		"updated": "20261201155052"
+	},
+	"Children": [
+		{
+			"ID": "20261128142011-w8md43t",
+			"Type": "NodeHeading",
+			"Properties": {
+				"id": "20261128142011-w8md43t",
+				"updated": "20261128142011"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Choose what to protect or recover"
+				}
+			],
+			"HeadingLevel": 2
+		},
+		{
+			"ID": "20261128142011-x2gdib3",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261128142011-x2gdib3",
+				"updated": "20261128142011"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "For an accidental change to one document, start with file history. To restore a broader data state, check the scope of a snapshot. Automatic saving, history, and snapshots serve different purposes; none replaces an independent backup kept off the device."
+				}
+			]
+		},
+		{
+			"ID": "20261128142011-fk47zll",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261128142011-fk47zll",
+				"updated": "20261128142011"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Recovery steps and scope:"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "block-ref",
+					"TextMarkBlockRefID": "20210615213222-vs5tzbd",
+					"TextMarkBlockRefSubtype": "s",
+					"TextMarkTextContent": "Data history"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " / "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "block-ref",
+					"TextMarkBlockRefID": "20220708103401-mgydrfg",
+					"TextMarkBlockRefSubtype": "s",
+					"TextMarkTextContent": "Data backup"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " / "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "block-ref",
+					"TextMarkBlockRefID": "20260907120000-cryen01",
+					"TextMarkBlockRefSubtype": "s",
+					"TextMarkTextContent": "Encrypted Notebook"
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-6clcdod",
+			"Type": "NodeHeading",
+			"HeadingLevel": 2,
+			"Properties": {
+				"id": "20230422120505-6clcdod",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Local device"
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-fbpi1wh",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20230422120505-fbpi1wh",
+				"updated": "20261024161440"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Automatic saving, file history, and data snapshots provide different levels of local recovery:"
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-b6bd8z1",
+			"Type": "NodeList",
+			"ListData": {},
+			"Properties": {
+				"id": "20230422120505-b6bd8z1",
+				"updated": "20261016111431"
+			},
+			"Children": [
+				{
+					"ID": "20230422120505-cn1xuuw",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-cn1xuuw",
+						"updated": "20230422120505"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-jq3kipw",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-jq3kipw",
+								"updated": "20230422120505"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "The content changes in the editor will be automatically saved to the disk, and the actual writing time to the disk will vary according to the size of the document. Usually, the final save will be completed within 1 second"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20230422120505-dbhi4gi",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-dbhi4gi",
+						"updated": "20230422122447"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-vch6lgs",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-vch6lgs",
+								"updated": "20230422122447"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "Support "
+								},
+								{
+									"Type": "NodeTextMark",
+									"TextMarkType": "block-ref",
+									"TextMarkBlockRefID": "20220615120326-oxyzckb",
+									"TextMarkBlockRefSubtype": "s",
+									"TextMarkTextContent": "File history"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20230422120505-vve84oe",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-vve84oe",
+						"updated": "20230422122458"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-mepcqaq",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-mepcqaq",
+								"updated": "20230422122458"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "Support "
+								},
+								{
+									"Type": "NodeTextMark",
+									"TextMarkType": "block-ref",
+									"TextMarkBlockRefID": "20220615120602-drz9hwc",
+									"TextMarkBlockRefSubtype": "s",
+									"TextMarkTextContent": "Data snapshot"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20230422120505-10hmek5",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-10hmek5",
+						"updated": "20261016111431"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-fuhzgkv",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-fuhzgkv",
+								"updated": "20261016111431"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "Support export and import of a Data archive containing the data directory; this is not a backup of the entire workspace, including configuration, file history, and the local repository"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20230422120505-xtjiycl",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-xtjiycl",
+						"updated": "20230422120505"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-9i1p1rl",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-9i1p1rl",
+								"updated": "20230422120505"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "It is forbidden to synchronize data through third-party sync disk software to avoid file damage"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-p4nj9au",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20230422120505-p4nj9au",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "A disk failure can take out your notes and the history and snapshots stored on the same disk. Keep a backup on another device or storage medium."
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-kest28r",
+			"Type": "NodeHeading",
+			"HeadingLevel": 2,
+			"Properties": {
+				"id": "20230422120505-kest28r",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Cloud sync"
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-put393c",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20230422120505-put393c",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "If "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "block-ref",
+					"TextMarkBlockRefID": "20210721112206-mhr9wxi",
+					"TextMarkBlockRefSubtype": "s",
+					"TextMarkTextContent": "data synchronization"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " leaves your notes in an unexpected state, use the following options to inspect and recover an earlier version:"
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-g2ke8sd",
+			"Type": "NodeList",
+			"ListData": {},
+			"Properties": {
+				"id": "20230422120505-g2ke8sd",
+				"updated": "20261024163013"
+			},
+			"Children": [
+				{
+					"ID": "20230422120505-4wsflto",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-4wsflto",
+						"updated": "20230422120505"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-7ckz0sn",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-7ckz0sn",
+								"updated": "20230422120505"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "Generate a data snapshot before synchronization, if unexpected synchronization results occur, you can roll back through the snapshot"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20230422120505-5ca5hhc",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-5ca5hhc",
+						"updated": "20261024163013"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-gdukytd",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-gdukytd",
+								"updated": "20230422120505"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "If a file conflict occurs during synchronization"
+								}
+							]
+						},
+						{
+							"ID": "20230422120505-hxty2gi",
+							"Type": "NodeList",
+							"ListData": {},
+							"Properties": {
+								"id": "20230422120505-hxty2gi",
+								"updated": "20261024163013"
+							},
+							"Children": [
+								{
+									"ID": "20230422120505-dd3jdaq",
+									"Type": "NodeListItem",
+									"ListData": {
+										"BulletChar": 42,
+										"Marker": "Kg=="
+									},
+									"Properties": {
+										"id": "20230422120505-dd3jdaq",
+										"updated": "20230422120505"
+									},
+									"Children": [
+										{
+											"ID": "20230422120505-5ztp90u",
+											"Type": "NodeParagraph",
+											"Properties": {
+												"id": "20230422120505-5ztp90u",
+												"updated": "20230422120505"
+											},
+											"Children": [
+												{
+													"Type": "NodeText",
+													"Data": "Automatically generate file history, you can roll back through file history"
+												}
+											]
+										}
+									]
+								},
+								{
+									"ID": "20230422120505-68rfrop",
+									"Type": "NodeListItem",
+									"ListData": {
+										"BulletChar": 42,
+										"Marker": "Kg=="
+									},
+									"Properties": {
+										"id": "20230422120505-68rfrop",
+										"updated": "20261024163013"
+									},
+									"Children": [
+										{
+											"ID": "20230422120505-5n9yyyk",
+											"Type": "NodeParagraph",
+											"Properties": {
+												"id": "20230422120505-5n9yyyk",
+												"updated": "20261024163013"
+											},
+											"Children": [
+												{
+													"Type": "NodeText",
+													"Data": "You can also enable "
+												},
+												{
+													"Type": "NodeTextMark",
+													"TextMarkType": "kbd",
+													"TextMarkTextContent": "Settings"
+												},
+												{
+													"Type": "NodeText",
+													"Data": " - "
+												},
+												{
+													"Type": "NodeTextMark",
+													"TextMarkType": "kbd",
+													"TextMarkTextContent": "Account & Sync"
+												},
+												{
+													"Type": "NodeText",
+													"Data": " - "
+												},
+												{
+													"Type": "NodeTextMark",
+													"TextMarkType": "kbd",
+													"TextMarkTextContent": "Generate conflict documentation when syncing conflicts"
+												},
+												{
+													"Type": "NodeText",
+													"Data": ""
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20230422120505-48cniaa",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20230422120505-48cniaa",
+						"updated": "20261024163013"
+					},
+					"Children": [
+						{
+							"ID": "20230422120505-9w5jgvm",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20230422120505-9w5jgvm",
+								"updated": "20261024163013"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "Browse and download cloud snapshots in "
+								},
+								{
+									"Type": "NodeTextMark",
+									"TextMarkType": "kbd",
+									"TextMarkTextContent": "Data History"
+								},
+								{
+									"Type": "NodeText",
+									"Data": " - "
+								},
+								{
+									"Type": "NodeTextMark",
+									"TextMarkType": "kbd",
+									"TextMarkTextContent": "Data snapshot"
+								},
+								{
+									"Type": "NodeText",
+									"Data": "; use the cloud pane in a wide window or "
+								},
+								{
+									"Type": "NodeTextMark",
+									"TextMarkType": "kbd",
+									"TextMarkTextContent": "Cloud snapshot"
+								},
+								{
+									"Type": "NodeText",
+									"Data": "​ in a narrow window"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-nki8wlu",
+			"Type": "NodeHeading",
+			"HeadingLevel": 2,
+			"Properties": {
+				"id": "20230422120505-nki8wlu",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Summarize"
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-t9ql366",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20230422120505-t9ql366",
+				"updated": "20261128142011"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Regularly check that backups exist, cover the dates you need, and have the keys required for recovery. If something goes wrong, preserve your current data before following the appropriate recovery procedure."
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-l9yz7a8",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20230422120505-l9yz7a8",
+				"updated": "20261016111431"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Nevertheless, we still recommend that you refer to the 321 Backup Guidelines (Minimum 3 copies, 2 media, and 1 off-site copy)."
+				}
+			]
+		},
+		{
+			"ID": "20230422120505-8v46db1",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20230422120505-8v46db1",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Periodically try recovering a document and one of its attachments from a backup. Restore to a separate location so you can check the copy while keeping your current notes intact."
+				}
+			]
+		}
+	]
+}

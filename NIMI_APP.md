@@ -1,43 +1,48 @@
-# SiYuan — Block-Level Personal Knowledge Management Workstation
+# SiYuan — Local-First Block-Level Personal Knowledge Management
 
-SiYuan is a local-first bilingual Chinese and English block-level personal knowledge management (PKM) workstation inspired by SiYuan Note. Organize hierarchical notebooks and documents composed of addressable typed blocks with stable SiYuan Block IDs, connect ideas with bidirectional `((block-id "anchor"))` references and `[[Wiki Links]]`, explore your vault in an interactive Knowledge Graph, query blocks with SQL-like filters, review spaced-repetition Flashcards, and invoke an optional **AI Knowledge Synthesizer** on demand.
+SiYuan runs the real upstream SiYuan Go + SQLite FTS5/SQLCipher kernel and full Webpack desktop block editor locally inside Nimi Desktop. Create hierarchical notebooks, write block-addressed Markdown notes with bidirectional `((block-ref))` references, run live SQLite block queries, review FSRS flashcards, and open the optional **Knowledge Copilot** drawer whenever you want Nimi AI grounded directly in your workspace.
 
 ## First Steps
 
-1. **Explore the preloaded bilingual knowledge base immediately** — SiYuan opens directly into a local workspace seeded with three notebooks (*PKM*, *Engineering*, and *Reading*) and 10 interlinked documents. No sign-in, Go kernel server, or external database is required to write, link, graph, query, review flashcards, or export.
-2. **Edit block-level outliner documents** — Expand notebooks in the left document tree, open or create documents, and compose typed blocks (`heading`, `paragraph`, `callout`, `todo`, `code`, `quote`, `math`). Every block carries a stable SiYuan Block ID (such as `20260418102030-a1b2c3d`) that you can copy and cite anywhere.
-3. **Link ideas with hover previews and backlinks** — Write `((block-id "anchor"))` block references or `[[Note Title]]` wiki links inside any block. Hover over a link to preview the target block in place, click to jump straight to it, and inspect automatic **Incoming Backlinks**, **Outgoing References**, and the **Document Outline (TOC)** in the right inspector pane.
-4. **Navigate the Interactive Knowledge Graph** — Switch to **Graph** to inspect your entire vault as a clickable SVG network colored by notebook, distinguishing block references from wiki links. Click any node to view its connections or open the document in the editor.
-5. **Query blocks and review Flashcards** — Use **Query Studio** to filter blocks across all notebooks with concise SQL-like expressions (such as `type:todo status:open`, `#architecture`, `notebook:engineering`, or `has:flashcard`). Mark any block as a Flashcard and switch to **Flashcards** to review due cards with FSRS-inspired `Again`, `Hard`, `Good`, and `Easy` interval scheduling.
-6. **Export and import offline archives** — Export your entire workspace as a portable SiYuan JSON archive or Markdown with YAML frontmatter, or import existing JSON archives and Markdown files locally.
+1. **Start writing immediately in a real local SiYuan workspace** — On launch, the embedded `siyuan-kernel` boots automatically on a private loopback port (`127.0.0.1`) with an isolated workspace inside this app's local OS data directory and per-launch session authentication. No sign-in or external server is required.
+2. **Organize notebooks, blocks, and backlinks** — Create notebooks and documents in the left tree, edit rich Markdown/Protyle blocks, insert `((block-ref))` block links, inspect backlinks and outlines, render diagrams/math, and explore the knowledge graph.
+3. **Query blocks with live SQLite** — Use SiYuan's native SQL embed blocks (`{{select * from blocks ...}}`) or open the **Knowledge Copilot → SQL** tab to generate and run read-only `SELECT` queries directly against your live SQLite index.
+4. **Sync and export** — All documents live on disk in standard SiYuan `.sy` / Markdown-exportable form under `siyuan-workspace/`.
 
-## Optional AI Knowledge Synthesizer (Nimi Runtime)
+## On-Demand Knowledge Copilot (Nimi Runtime)
 
-Click **AI Synthesizer** in the top toolbar whenever you want on-demand AI synthesis powered by your connected Nimi PC (`knowledge_synthesizer` text generation slot):
+Click the floating **Copilot** button (or press `Alt+K`) whenever you want on-demand AI assistance powered by your connected Nimi PC (`assistant` text generation slot):
 
-- **Synthesize Interlinked Zettelkasten Note** — Enter a topic brief (or load the built-in sample prompt) to synthesize a structured multi-block note grounded in your existing notebook titles and Block IDs, complete with real `[[Wiki Links]]`, `((block-id "anchor"))` references, tags, and flashcard Q&A pairs. Click **Insert Note into Notebook** to save it, open it in the editor, and update your Knowledge Graph immediately.
-- **Extract Flashcards from Active Doc** — Analyze the currently open document and generate structured Q&A flashcards ready to insert into your spaced-repetition deck.
+- **Q&A** — Ask questions grounded in your live SiYuan notebooks and SQLite-indexed blocks, citing real `((block-id))` references.
+- **Summarize** — Select any document from your workspace and generate key takeaways, action items, and suggested backlinks.
+- **Draft** — Generate structured Markdown outlines or Zettelkasten notes grounded in existing notebooks, then click **Create Note in SiYuan** or **Append to Selected Doc** to persist them straight into SiYuan via the live kernel.
+- **SQL** — Describe the blocks you want to locate, generate a SiYuan `SELECT` query, and click **Run SQL Live** to inspect matching blocks immediately.
 
-If Nimi is not connected yet or the `knowledge_synthesizer` slot is unconfigured, invoking AI opens Nimi Center to guide setup while keeping all local notebooks, documents, blocks, and flashcards intact.
+If Nimi PC is not connected or the `assistant` slot is unconfigured, invoking Copilot guides setup in Nimi Center while leaving your local SiYuan workspace completely unaffected.
 
-## Cross-App Notes Integration
+## Cross-App Knowledge Integration
 
-When connected to Nimi Runtime, SiYuan passively provides the local integration `io.github.nimiplatform.siyuan.notes.v1` with operations `notes.list` (list and filter local notes and block counts) and `notes.create_note` (create a new structured block note in your local SiYuan workspace) for approved Nimi Apps.
+When connected to Nimi Runtime, SiYuan registers the local integration `io.github.nimiplatform.siyuan.knowledge.v1` backed by the live embedded Go + SQLite kernel:
+
+- `knowledge.list_notebooks` (`read`) — Lists notebooks in your local SiYuan workspace.
+- `knowledge.search_blocks` (`read`) — Queries indexed blocks from SiYuan's live SQLite database by keyword, notebook, or block type.
+- `knowledge.append_note` (`write`) — Creates a new Markdown document or appends a Markdown block into an existing document in your local workspace.
+
+Each operation is individually gated and authorized by Nimi Home.
 
 ## Data & Privacy
 
-- All notebooks, documents, typed blocks, attributes, backlinks, flashcard schedules, and preferences are stored locally in your browser's `localStorage` on this device.
-- SiYuan makes no direct third-party network calls and collects no telemetry.
-- Only the prompt and workspace context you explicitly submit inside **AI Knowledge Synthesizer** is sent to your configured Nimi Runtime model slot.
-- Export portable SiYuan JSON archives or Markdown + Frontmatter bundles at any time.
+- **Machine-local OS storage**: Your SiYuan workspace (`siyuan-workspace/`, including notebooks, `.sy` documents, assets, history snapshots, and the SQLite index `temp/siyuan.db`) and kernel home config (`siyuan-home/`) are stored locally under Electron `userData` on this PC and are not isolated per Nimi account.
+- **Private loopback boundary**: The embedded Go kernel binds strictly to `127.0.0.1` on an ephemeral port with `--fixed-port=false` and a freshly generated per-launch access auth code owned solely by the Electron host process.
+- **Zero telemetry**: SiYuan makes no automatic publisher telemetry calls. Only the workspace context and prompt you explicitly submit inside **Knowledge Copilot** are sent to your configured Nimi Runtime `assistant` model slot.
 
 ## Limitations
 
-- This standalone local-first edition runs completely in the browser without requiring the upstream Go kernel, SQLite binary, or Electron runtime.
-- Live cloud WebDAV/S3 sync, multi-user collaborative publishing, and native filesystem kernel plugins are not hosted locally; use JSON or Markdown export/import to exchange notes with other environments.
+- Built-in ONNX OCR binaries and optional third-party Pandoc binaries are not bundled in this package; standard Markdown, HTML, and SiYuan `.sy` workflows operate natively out of the box.
+- Optional third-party cloud sync (WebDAV/S3) or bazaar plugin downloads require user-initiated network configuration inside SiYuan settings.
 
 ## Help & Upstream Project
 
-- SiYuan Nimi adaptation & issue tracker: https://github.com/nimiplatform/siyuan/issues
+- Nimi adaptation & issue tracker: https://github.com/nimiplatform/siyuan/issues
 - Upstream SiYuan project (AGPL-3.0 License): https://github.com/siyuan-note/siyuan
-- SiYuan official community & documentation: https://b3log.org/siyuan
+- SiYuan community & documentation: https://b3log.org/siyuan

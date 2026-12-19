@@ -4,50 +4,51 @@ profile: standalone
 app_id: io.github.nimiplatform.siyuan
 public_slug: siyuan
 carriers:
-  - managed-web
-  - web
-routing_mode: spa
+  - native
 surface_tone: auto
 access_mode: guest-preview
 locales:
   en:
     display_name: SiYuan
-    summary: Local-first block-level PKM workstation with hierarchical notebooks, stable Block IDs, ((block-ref)) and [[wiki-link]] backlinks, an interactive SVG Knowledge Graph, SQL-like Query Studio, FSRS Flashcards, offline JSON/Markdown export, and on-demand AI synthesis.
+    summary: Local-first block-level PKM with the real embedded SiYuan Go + SQLite FTS5/SQLCipher kernel, full Webpack block editor, bidirectional references, SQL block queries, spaced-repetition flashcards, and an on-demand Nimi AI Knowledge Copilot.
   zh:
     display_name: 思源笔记
-    summary: 本地优先的块级双链个人知识库工作台，支持笔记本与文档树、稳定块 ID、((块引用)) 与 [[双链]] 实时预览和反链、交互式 SVG 知识图谱、类 SQL 块查询、FSRS 间隔复习闪卡、离线 JSON/Markdown 导入导出与按需 AI 知识综合。
+    summary: 本地优先的块级双链个人知识库，内置原版思源 Go + SQLite FTS5/SQLCipher 内核与完整桌面端块编辑器、双链反链、SQL 块查询、间隔复习闪卡，并按需提供 Nimi AI 知识副驾驶。
 app_access:
   - runtime.consume
   - integration.provide
 ai_slots:
-  - slot_id: knowledge_synthesizer
+  - slot_id: assistant
     capability_contract: text.generate
-    label: AI Knowledge Graph & Note Synthesizer
-    description: Synthesizes interlinked Zettelkasten block notes grounded in your existing notebooks and Block IDs, and extracts FSRS spaced-repetition flashcards from the active document on demand.
+    label: Knowledge Copilot
+    description: Grounded Q&A, document summarization, Markdown block drafting, and SQLite block query assistance backed by your live local SiYuan notebooks and blocks, with one-click insert into SiYuan.
     required: true
-remote_access:
-  mode: direct
 storage_policy:
-  kind: nimi-mediated-default
-build:
-  output_dir: dist/renderer
-  build_command: pnpm run build
-  test_command: pnpm run test:app
-  targets:
-    desktop-universal:
-      payload_path: dist/renderer
-      runtime_entry: payload/index.html
-      build_command: pnpm run build
-    web:
-      payload_path: dist-web
-      runtime_entry: payload/index.html
-      build_command: pnpm run build:web
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: Electron userData in the local OS user / Nimi host installation profile (siyuan-workspace/)
+      purpose: Machine-local SiYuan workspace containing notebooks, .sy block JSON documents, assets, templates, history snapshots, and the live SQLite FTS5/SQLCipher index (temp/siyuan.db) (not isolated per Nimi account)
+      expected_size_band: A few MB to several GB depending on notes, attachments, and history snapshots
+    - path_pattern: Electron userData in the local OS user / Nimi host installation profile (siyuan-home/)
+      purpose: Machine-local SiYuan kernel home directory storing workspace registry and kernel startup preferences (not isolated per Nimi account)
+      expected_size_band: Under 5 MB
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:4495
-  web:
-    command: pnpm run dev:web
-    local_port: 4495
+    host_source_directory: src-electron
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build:electron:production
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/siyuan-nimi-shell-win32-x64
+      runtime_entry: payload/siyuan-nimi-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/siyuan-nimi-shell-darwin-arm64
+      runtime_entry: payload/siyuan-nimi-shell.app/Contents/MacOS/siyuan-nimi-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: []

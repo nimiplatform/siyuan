@@ -1,14 +1,71 @@
-# Dependencies & build outputs
+# Binaries for programs and plugins
+*.exe
+!app/elevator/elevator-*.exe
+*.dll
+!app/nsis-resources/x86-unicode/nsProcess.dll
+*.so
+*.dylib
+*.aar
+*.jar
+*.syso
+/kernel/harmony/libkernel.h
+.DS_Store
+Thumbs.db
+.eslintcache
 node_modules/
+app/node_modules
+app/stage/build
+app/electron-dist
+app/build
+app/src/types/dist
+app/kernel*
+app/SiYuan-Kernel
+app/pandoc/bin/
+app/pandoc/share/
+app/pandoc/COPYING.rtf
+app/pandoc/COPYRIGHT.txt
+app/pandoc/MANUAL.html
+ios
+pprof
+
+# Nimi Electron build & packaging outputs
 dist/
 dist-web/
+dist-electron/
+dist-electron-package/
 .vite/
 **/.vite/
 *.nimiapp
 .nimi/local/
 coverage/
-
-# Environment & local OS artifacts
 .env*
-.DS_Store
-Thumbs.db
+
+# Test binary, build with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+electron/dist
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/settings.json
+.zcode/
+
+# Log
+logs
+*.log*
+
+# NPM Package
+package-lock.json
+yarn.lock
+
+# musl toolchain
+muslbin/
+
+# Workflows / OCR artifacts
+**/__pycache__
+/.cache/ocr/
+/app/stage/ocr/models/
+/app/stage/ocr/runtime/

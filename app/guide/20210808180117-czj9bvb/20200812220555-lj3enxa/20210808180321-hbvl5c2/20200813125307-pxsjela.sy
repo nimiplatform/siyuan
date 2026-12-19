@@ -1,0 +1,1108 @@
+{
+	"ID": "20200813125307-pxsjela",
+	"Spec": "2",
+	"Type": "NodeDocument",
+	"Properties": {
+		"id": "20200813125307-pxsjela",
+		"title": "导入和导出",
+		"type": "doc",
+		"updated": "20261201183747"
+	},
+	"Children": [
+		{
+			"ID": "20201229120428-dgzkno8",
+			"Type": "NodeHeading",
+			"HeadingLevel": 2,
+			"Properties": {
+				"id": "20201229120428-dgzkno8",
+				"updated": "20261201183747"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "导入"
+				}
+			]
+		},
+		{
+			"ID": "20261128144007-b19cp4j",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261128144007-b19cp4j",
+				"updated": "20261128144007"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "先按目标选择格式：把通用笔记带入思源用 Markdown；保留思源文档的块属性和资源用 .sy.zip；把已有 Data 导出包导入当前工作空间用 Data。Data 会涉及同路径覆盖，操作前请先读本节风险说明。"
+				}
+			]
+		},
+		{
+			"ID": "20261201183305-1veyahh",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261201183305-1veyahh",
+				"updated": "20261201183305"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "如果只想沿用设置，请选择「导入设置」。确认前可以取消。导入会覆盖当前设置，主题、图标、插件及其配置和代码片段需另行迁移。导入成功后，请手动重新打开应用。"
+				}
+			]
+		},
+		{
+			"ID": "20220511184321-um53ppo",
+			"Type": "NodeHeading",
+			"HeadingLevel": 3,
+			"Properties": {
+				"id": "20220511184321-um53ppo",
+				"updated": "20261128144607"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Markdown"
+				}
+			]
+		},
+		{
+			"ID": "20210120161018-1mdw4fy",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20210120161018-1mdw4fy",
+				"updated": "20261128144007"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "在文档树中打开目标笔记本或文档的菜单，选择“导入”中的 Markdown 入口。桌面本地文件入口支持选择文件或文件夹；也可使用 Markdown .zip 导入压缩包。准备文件时保留图片等资源的相对目录，不要只复制正文文件。本地资源须位于选定的文件夹内。导入单个文件时，资源须位于该 Markdown 文件所在的文件夹内。导入后，在目标位置打开文档，检查正文、图片和链接，再处理原始资料。"
+				}
+			]
+		},
+		{
+			"ID": "20220317221825-c0ydyo2",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20220317221825-c0ydyo2",
+				"updated": "20220317223800"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "导入时如果遇到形如 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "![foo](images/bar.png)"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 的图片语法（本地相对路径），则思源会将 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "images/bar.png"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 转换为"
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "block-ref",
+					"TextMarkBlockRefID": "20200915214115-42b8zma",
+					"TextMarkBlockRefSubtype": "s",
+					"TextMarkTextContent": "资源文件"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "。但是如果是 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": ".images/bar.png"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 则不会转换，因为 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "."
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 开头的路径文件属于隐藏文件，思源不会进行处理。"
+				}
+			]
+		},
+		{
+			"ID": "20240426184018-e8mz594",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20240426184018-e8mz594",
+				"updated": "20261024163013"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "如果需要识别一些扩展语法（比如 上标 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "^foo^"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​、下标 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "~foo~"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​、标签 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "#foo#"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 和公式 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "$foo$"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 等），请打开 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "设置"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "编辑器"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "Markdown 语法"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 相关开关。"
+				}
+			]
+		},
+		{
+			"ID": "20220511184340-6w8o7kg",
+			"Type": "NodeHeading",
+			"HeadingLevel": 3,
+			"Properties": {
+				"id": "20220511184340-6w8o7kg",
+				"updated": "20261201183747"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Data"
+				}
+			]
+		},
+		{
+			"ID": "20220511185359-zc5av9q",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20220511185359-zc5av9q",
+				"updated": "20261128144007"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "操作前先备份当前数据并保留原压缩包。Data 导入会写入当前工作空间；选择覆盖时，相同路径的现有文件会被替换。它导出的是 data 文件夹，不是包含配置和历史仓库的整个工作空间副本。"
+				}
+			]
+		},
+		{
+			"ID": "20220511184359-mea18d0",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20220511184359-mea18d0",
+				"updated": "20261201183337"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "在桌面端或移动端，打开 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "设置"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "应用"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "数据"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导入 Data"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "，选择由思源导出 Data 时生成的 ZIP 压缩包。"
+				}
+			]
+		},
+		{
+			"ID": "20220511184941-kxdmrtc",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20220511184941-kxdmrtc",
+				"updated": "20261201183747"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "在同一页可用 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导出 Data"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 将当前工作空间的 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": "data/"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 文件夹完整打包。如果已经有思源导出的压缩包，确认前请核对覆盖范围："
+				}
+			]
+		},
+		{
+			"ID": "20220511185356-4tsyhu8",
+			"Type": "NodeList",
+			"ListData": {},
+			"Properties": {
+				"id": "20220511185356-4tsyhu8",
+				"updated": "20261128144607"
+			},
+			"Children": [
+				{
+					"ID": "20220511185357-fw8xf5g",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20220511185357-fw8xf5g",
+						"updated": "20220511185459"
+					},
+					"Children": [
+						{
+							"ID": "20220511185357-gp14zkk",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20220511185357-gp14zkk",
+								"updated": "20220511185459"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "重复的文件进行覆盖"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20220511185359-3ygpkgm",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20220511185359-3ygpkgm",
+						"updated": "20220511185502"
+					},
+					"Children": [
+						{
+							"ID": "20220511185359-26rtw7w",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20220511185359-26rtw7w",
+								"updated": "20220511185502"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "不存在的文件进行新增"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20220511185425-lrj9vu4",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20220511185425-lrj9vu4",
+						"updated": "20261128144607"
+					},
+					"Children": [
+						{
+							"ID": "20220511185425-zhhh2s5",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20220511185425-zhhh2s5",
+								"updated": "20261128144007"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "压缩包中没有、仅在目标工作空间中存在的文件予以保留"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"ID": "20261020220502-6qiv57v",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261020220502-6qiv57v",
+				"updated": "20261020225315"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Data.zip 可以直接更新当前工作空间，无需新建工作空间。导入前会先分析压缩包，加密笔记本发生冲突时，可选择默认的“跳过冲突”、“覆盖冲突”或取消。导入结果会在界面重载前列出已跳过的笔记本 ID。提交前可以取消；提交期间无法取消或关闭导入对话框。"
+				}
+			]
+		},
+		{
+			"ID": "20261020220502-gnmpswl",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261020220502-gnmpswl",
+				"updated": "20261020220502"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "导入加密内容需要输入兼容的主密码。改密前的备份可通过兼容的历史密钥读取，不会回退当前密码。加密状态或数据密钥不同的笔记本不能直接合并。覆盖只替换相同路径，保留目标独有的文件，不会传播删除；导入后的加密笔记本保持锁定，需要重新解锁。"
+				}
+			]
+		},
+		{
+			"ID": "20261201183337-kfh9e1t",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261201183337-kfh9e1t",
+				"updated": "20261201183337"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "界面重新加载后，打开一篇导入的文档和其中的附件，核对正文和图片。若选择了跳过冲突，再对照导入结果确认哪些笔记本保留了原有内容。"
+				}
+			]
+		},
+		{
+			"ID": "20261201183337-hcz8u6s",
+			"Type": "NodeHeading",
+			"HeadingLevel": 4,
+			"Properties": {
+				"id": "20261201183337-hcz8u6s",
+				"updated": "20261201183337"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "Data 导入中断了怎么办？"
+				}
+			]
+		},
+		{
+			"ID": "20261020220502-l5uc6wm",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261020220502-l5uc6wm",
+				"updated": "20261020225315"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "导入先验证选中内容，再写入数据，失败或中断时可以回滚。上传原件、被覆盖文件和密钥材料保存在工作空间的 conf/data-imports/ 目录；在核对导入内容及所需历史之前，请保留这些恢复文件。恢复失败时暂停写入和同步，直到恢复成功。未提交的预检在 30 分钟后过期，并在启动或下一次导入时清理，过期后仍可取消；已提交批次的恢复文件继续保留。"
+				}
+			]
+		},
+		{
+			"ID": "20260614200806-k4r9npq",
+			"Type": "NodeHeading",
+			"HeadingLevel": 3,
+			"Properties": {
+				"id": "20260614200806-k4r9npq",
+				"updated": "20260809232000"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": ".sy.zip"
+				}
+			]
+		},
+		{
+			"ID": "20260614200806-6qg8yqx",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20260614200806-6qg8yqx",
+				"updated": "20260809232000"
+			},
+			"Children": [
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": ".sy.zip"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 是思源原生文档格式。在文档树中选择目标笔记本或文档后，使用 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导入"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "SiYuan .sy.zip"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 选择压缩包。导入后的文档会保留内容、设置中指定包含的子文档、资源文件和块属性。"
+				}
+			]
+		},
+		{
+			"ID": "20201229120428-9k34lga",
+			"Type": "NodeHeading",
+			"HeadingLevel": 2,
+			"Properties": {
+				"id": "20201229120428-9k34lga",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeHeadingC8hMarker",
+					"Data": "## "
+				},
+				{
+					"Type": "NodeText",
+					"Data": "导出"
+				}
+			]
+		},
+		{
+			"ID": "20261128144007-avyuwvg",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261128144007-avyuwvg",
+				"updated": "20261128144007"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "给他人阅读可选择 PDF；继续在其他编辑器中处理可选择 Markdown、HTML 或 Word；在思源之间转移文档并保留块属性可选择 .sy.zip。导出后打开生成的文件，检查内容和资源；需要包含子文档或关联文档时，先检查下面的范围选项。"
+				}
+			]
+		},
+		{
+			"ID": "20210120154937-u6g9q4l",
+			"Type": "NodeHeading",
+			"HeadingLevel": 3,
+			"Properties": {
+				"id": "20210120154937-u6g9q4l",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeHeadingC8hMarker",
+					"Data": "### "
+				},
+				{
+					"Type": "NodeText",
+					"Data": "编辑内容复制"
+				}
+			]
+		},
+		{
+			"ID": "20201229120428-uk4lxtt",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20201229120428-uk4lxtt",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "选中正文后按 Ctrl+C（macOS 为 Cmd+C）。粘贴到纯文本编辑器时，通常会得到 Markdown；粘贴到支持富文本的应用时，目标应用可以保留文字格式。"
+				}
+			]
+		},
+		{
+			"ID": "20220317223052-qrqe13g",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20220317223052-qrqe13g",
+				"updated": "20261201155052"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "需要复制导出后的排版时，打开编辑器右上角的 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "︙"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "模式切换"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导出预览"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "，在预览中选中所需内容并复制。"
+				}
+			]
+		},
+		{
+			"ID": "20210120154948-gl0hxz6",
+			"Type": "NodeHeading",
+			"HeadingLevel": 3,
+			"Properties": {
+				"id": "20210120154948-gl0hxz6",
+				"updated": "20261128144607"
+			},
+			"Children": [
+				{
+					"Type": "NodeHeadingC8hMarker",
+					"Data": "### "
+				},
+				{
+					"Type": "NodeText",
+					"Data": "全文导出"
+				}
+			]
+		},
+		{
+			"ID": "20201229120428-ysyvyt4",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20201229120428-ysyvyt4",
+				"updated": "20260426175436"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "在文档上选择文档后右键选择 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导出"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 或者编辑器页签右上角的 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "︙"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​ 菜单中选择 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导出"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "​："
+				}
+			]
+		},
+		{
+			"ID": "20201229120428-sokahme",
+			"Type": "NodeList",
+			"ListData": {},
+			"Properties": {
+				"id": "20201229120428-sokahme",
+				"updated": "20261128144607"
+			},
+			"Children": [
+				{
+					"ID": "20201229120428-3zal4fw",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20201229120428-3zal4fw",
+						"updated": "20261128144607"
+					},
+					"Children": [
+						{
+							"ID": "20210302223614-aj1pupk",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20210302223614-aj1pupk",
+								"updated": "20211130233541"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "Markdown"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20201229120428-rbzugkm",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20201229120428-rbzugkm",
+						"updated": "20201229120428"
+					},
+					"Children": [
+						{
+							"ID": "20210302223614-6mzkgcu",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20210302223614-6mzkgcu",
+								"updated": "20210302223614"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "PDF"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20210120155702-mhp0c0s",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20210120155702-mhp0c0s",
+						"updated": "20210120155702"
+					},
+					"Children": [
+						{
+							"ID": "20210302223614-zc7v8ds",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20210302223614-zc7v8ds",
+								"updated": "20210302223614"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "HTML"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20220317223347-co3uufi",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20220317223347-co3uufi",
+						"updated": "20220317223356"
+					},
+					"Children": [
+						{
+							"ID": "20220317223347-842ufju",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20220317223347-842ufju",
+								"updated": "20220317223356"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": "Word .docx"
+								}
+							]
+						}
+					]
+				},
+				{
+					"ID": "20260614200822-ltvmpym",
+					"Type": "NodeListItem",
+					"ListData": {
+						"BulletChar": 42,
+						"Marker": "Kg=="
+					},
+					"Properties": {
+						"id": "20260614200822-ltvmpym",
+						"updated": "20260614200822"
+					},
+					"Children": [
+						{
+							"ID": "20260614200822-0hldom5",
+							"Type": "NodeParagraph",
+							"Properties": {
+								"id": "20260614200822-0hldom5",
+								"updated": "20260614200822"
+							},
+							"Children": [
+								{
+									"Type": "NodeText",
+									"Data": ".sy.zip"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"ID": "20260614200829-qq1g8hc",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20260614200829-qq1g8hc",
+				"updated": "20260809232000"
+			},
+			"Children": [
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "code",
+					"TextMarkTextContent": ".sy.zip"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 格式会保留文档内容、资源文件和块属性。是否包含子文档和关联文档取决于 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "设置"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导出"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 中的对应选项。"
+				}
+			]
+		},
+		{
+			"ID": "20261128144007-6nsoccj",
+			"Type": "NodeHeading",
+			"Properties": {
+				"id": "20261128144007-6nsoccj",
+				"updated": "20261128144007"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "参考：导出排版选项"
+				}
+			],
+			"HeadingLevel": 2
+		},
+		{
+			"ID": "20261108001000-28daeee",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261108001000-28daeee",
+				"updated": "20261128144607"
+			},
+			"Children": [
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "设置"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导出"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 中的“导出 Markdown 包含标题块自动编号”默认关闭：复制和导出 Markdown 时省略编号，但不修改文档或编辑器设置。开启后，文档启用编号时 Markdown 输出会包含编号。复制直接沿用此持久设置，不弹出编号选择窗口；其他导出格式不受影响。"
+				}
+			]
+		},
+		{
+			"ID": "20261015174914-gajl5h2",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261015174914-gajl5h2",
+				"updated": "20261015174914"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "在“导出为图片”对话框中，关闭“导出题头图”可排除题头图并保留正文图片。此开关默认开启，独立于“添加文档标题”，会记住选择，并应用于预览、导出文件和对话框内的“复制为 PNG”。原始文档不受影响。"
+				}
+			]
+		},
+		{
+			"ID": "20261016200946-dh7sl8v",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261016200946-dh7sl8v",
+				"updated": "20261016200946"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "PDF 导出也支持独立的“导出题头图”开关，默认开启，与图片导出分别记住选择，不影响文档标题或正文图片。桌面端在 PDF 预览窗口中设置，导出时保存选择；移动端在打印设置对话框中设置，确认时保存选择。桌面端下次导出 PDF 时也会沿用上次的“添加文档标题”选择。"
+				}
+			]
+		},
+		{
+			"ID": "20261118183342-v5k8d3n",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261118183342-v5k8d3n",
+				"updated": "20261118183342"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "在桌面端的 PDF 导出预览中，开启 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "分页"
+				},
+				{
+					"Type": "NodeText",
+					"Data": "，然后在 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "标题另起一页"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 中选择标题级别。启用 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "合并子文档"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 后，子文档标题只要符合选中的级别，就会另起一页，即使上一篇文档以标题结尾。同一篇文档内，连续标题之间没有正文时会排在一起。"
+				}
+			]
+		},
+		{
+			"ID": "20261111230000-0m8fpxd",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261111230000-0m8fpxd",
+				"updated": "20261111230000"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "每次导出 PDF 时，可在桌面端预览窗口或移动端打印设置中选择「块引用与块超链接」的导出方式，初始选择沿用全局导出设置。选择「仅锚文本」可保留引用名称而不展开被引用的内容。修改仅对本次导出生效，不改变全局设置；桌面端修改后会刷新预览。"
+				}
+			]
+		},
+		{
+			"ID": "20261104002100-fpxzaxf",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261104002100-fpxzaxf",
+				"updated": "20261104002100"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "桌面端导出 PDF 时，保存对话框默认以文档标题作为文件名，文件类型为 PDF。你可以修改文件名和保存位置；选择已有的同名 PDF 时，系统会提示确认覆盖。"
+				}
+			]
+		},
+		{
+			"ID": "20220317224209-iw0imsf",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20220317224209-iw0imsf",
+				"updated": "20220317225002"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "在 "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "设置"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " - "
+				},
+				{
+					"Type": "NodeTextMark",
+					"TextMarkType": "kbd",
+					"TextMarkTextContent": "导出"
+				},
+				{
+					"Type": "NodeText",
+					"Data": " 中有一些选项可以进行导出处理配置，细节请参考该界面上的提示信息。"
+				}
+			]
+		},
+		{
+			"ID": "20261128144007-6zrsy9h",
+			"Type": "NodeHeading",
+			"Properties": {
+				"id": "20261128144007-6zrsy9h",
+				"updated": "20261128144007"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "参考：Markdown 转换规则"
+				}
+			],
+			"HeadingLevel": 2
+		},
+		{
+			"ID": "20261002211013-ujtdqw0",
+			"Type": "NodeParagraph",
+			"Properties": {
+				"id": "20261002211013-ujtdqw0",
+				"updated": "20261128144607"
+			},
+			"Children": [
+				{
+					"Type": "NodeText",
+					"Data": "导入 Markdown 时，[^note]: 形式的脚注定义会转换为独立的有序列表项，正文中的 [^note] 会转换为上标块引用。点击引用可打开定义，通过定义的反向链接可返回引用它的正文块。脚注中的多个段落会保留在同一列表项内。没有对应定义的脚注不生成块引用，代码示例和转义的脚注语法保留为字面文本。"
+				}
+			]
+		}
+	]
+}
