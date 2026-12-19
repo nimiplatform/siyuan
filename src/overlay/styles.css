@@ -320,12 +320,22 @@ body,
   border-color: var(--sy-success);
 }
 
+.sy-field-group,
+.sy-actions,
+.sy-status-banner,
+.sy-sql-results {
+  flex-shrink: 0;
+}
+
 .sy-output-box {
+  flex-shrink: 0;
   border: 1px solid var(--sy-panel-border);
   border-radius: 8px;
   background: var(--sy-panel-surface);
   padding: 11px 12px;
   min-height: 120px;
+  max-height: 280px;
+  overflow-y: auto;
   font-size: 13px;
   line-height: 1.55;
   white-space: pre-wrap;
