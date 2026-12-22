@@ -1,3 +1,4 @@
+import type { NimiAppScope, NimiAppSessionSnapshot } from '@nimiplatform/app-shell';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildCopilotMessages,
@@ -6,9 +7,6 @@ import {
 } from '../../src/nimi/copilot.js';
 import {
   attachSiyuanScopeLifecycle,
-  REVOCATION_REASON_CODES,
-  resolveNimiViewKey,
-  type NimiSnapshotLike,
 } from '../../src/nimi/shell-bootstrap.js';
 import { mountSiyuanOverlayApp } from '../../src/overlay/app.js';
 import type { SiyuanKnowledgeSnapshot } from '../../src/nimi/siyuan-api.js';
@@ -62,28 +60,33 @@ describe('SiYuan Knowledge Copilot & Shell Lifecycle', () => {
     expect(extractSqlFromCopilotOutput('No SQL here at all.')).toBeNull();
   });
 
-  it('distinguishes transient disconnect from explicit revocation on <nimi-shell>', () => {
-    const target = new EventTarget();
-    const onConnected = vi.fn();
+  function connectedSnapshot(owner = 'alice'): NimiAppSessionSnapshot {
+    const scope = { viewKey: 'connection-1', signal: new AbortController().signal } as NimiAppScope;
+    return {
+      identity: { status: 'signed-in', viewKey: owner, user: { accountId: owner, displayName: owner }, signal: new AbortController().signal },
+      runtime: { status: 'connected', scope }, view: { viewKey: scope.viewKey, scope }, webView: null,
+      busy: 'none', issue: null, pendingRevocation: false, revoked: false,
+    };
+  }
+
+  it('distinguishes a retained interruption from a new account or explicit sign-out', () => {
+    const first = connectedSnapshot();
+    const target = Object.assign(new EventTarget(), { snapshot: first });
     const onTransientDisconnect = vi.fn();
+    const onAccountChanged = vi.fn();
     const onAccountRevoked = vi.fn();
-    const detach = attachSiyuanScopeLifecycle(target, {
-      onConnected,
-      onTransientDisconnect,
-      onAccountRevoked,
-    });
-
-    target.dispatchEvent(new CustomEvent('nimi:scope-change', { detail: { scope: {} } }));
-    expect(onConnected).toHaveBeenCalledTimes(1);
-
-    target.dispatchEvent(new CustomEvent('nimi:scope-change', { detail: { scope: null, retained: true } }));
-    expect(onTransientDisconnect).toHaveBeenCalledTimes(1);
+    const detach = attachSiyuanScopeLifecycle(target, { onTransientDisconnect, onAccountChanged, onAccountRevoked });
+    expect(detach.getState().viewKey).toBe('connection-1');
+    target.snapshot = { ...first, runtime: { status: 'recovering' }, view: { viewKey: 'connection-1', scope: null } };
+    target.dispatchEvent(new Event('nimi:state-change'));
+    expect(onTransientDisconnect).toHaveBeenCalledWith(expect.objectContaining({ retained: true }));
     expect(onAccountRevoked).not.toHaveBeenCalled();
-
-    target.dispatchEvent(
-      new CustomEvent('nimi:scope-change', { detail: { scope: null, retained: false, reason: 'signed-out' } }),
-    );
-    expect(onAccountRevoked).toHaveBeenCalledTimes(1);
+    target.snapshot = connectedSnapshot('bob');
+    target.dispatchEvent(new Event('nimi:state-change'));
+    expect(onAccountChanged).toHaveBeenCalledTimes(1);
+    target.snapshot = { ...first, view: null, identity: { status: 'signed-out' }, runtime: { status: 'disconnected', reason: 'signed-out' } };
+    target.dispatchEvent(new Event('nimi:state-change'));
+    expect(onAccountRevoked).toHaveBeenCalledWith(expect.objectContaining({ reason: 'signed-out', revocationLatched: false }));
     detach();
   });
 
@@ -170,213 +173,29 @@ describe('SiYuan Knowledge Copilot & Shell Lifecycle', () => {
     mount.remove();
   });
 
-  it('resolves unified viewKey precedence without comparing scope.viewKey vs webView.viewKey or identity.viewKey', () => {
-    const desktopConnected: NimiSnapshotLike = {
-      identity: { status: 'signed-in', user: { accountId: 'acct-1' }, viewKey: 'identity-1' },
-      runtime: { status: 'connected', scope: { viewKey: 'connection-42' } },
-      pendingRevocation: false,
-      issue: null,
-      webView: null,
-    };
-    expect(resolveNimiViewKey({ snapshot: desktopConnected })).toBe('connection-42');
-    expect(resolveNimiViewKey({ eventViewKey: 'connection-42', snapshot: desktopConnected })).toBe('connection-42');
-
-    const webConnected: NimiSnapshotLike = {
-      identity: { status: 'signed-in', user: { accountId: 'acct-1' }, viewKey: 'identity-1' },
-      runtime: { status: 'connected', scope: { viewKey: 'connection-9' } },
-      pendingRevocation: false,
-      issue: null,
-      webView: { viewKey: 'web-1-9', scope: { viewKey: 'connection-9' } },
-    };
-    expect(resolveNimiViewKey({ snapshot: webConnected })).toBe('web-1-9');
-    expect(resolveNimiViewKey({ eventViewKey: 'web-1-9', snapshot: webConnected })).toBe('web-1-9');
-
-    const desktopDisconnected: NimiSnapshotLike = {
-      identity: { status: 'signed-in', user: { accountId: 'acct-1' }, viewKey: 'identity-1' },
-      runtime: { status: 'disconnected', reason: 'manual-disconnect' },
-      pendingRevocation: false,
-      issue: null,
-      webView: null,
-    };
-    expect(resolveNimiViewKey({ snapshot: desktopDisconnected })).toBeNull();
-  });
-
-  it('keeps Desktop webView === null consistent across nimi:scope-change and same-tick nimi:state-change', () => {
-    const target = new EventTarget() as EventTarget & { snapshot?: NimiSnapshotLike };
-    const onConnected = vi.fn();
-    const onTransientDisconnect = vi.fn();
-    const onAccountRevoked = vi.fn();
-    const detach = attachSiyuanScopeLifecycle(target, {
-      onConnected,
-      onTransientDisconnect,
-      onAccountRevoked,
+  it('honors revocation on first mount and never equates an empty view with loss of account access', () => {
+    const initial = connectedSnapshot();
+    const target = Object.assign(new EventTarget(), {
+      snapshot: { ...initial, revoked: true, view: null } as NimiAppSessionSnapshot,
     });
-
-    const connectedScope = { viewKey: 'connection-1' };
-    const connectedSnap: NimiSnapshotLike = {
-      identity: { status: 'signed-in', user: { accountId: 'acct-1' }, viewKey: 'identity-1' },
-      runtime: { status: 'connected', scope: connectedScope },
-      pendingRevocation: false,
-      issue: null,
-      webView: null,
-    };
-    target.snapshot = connectedSnap;
-    target.dispatchEvent(new CustomEvent('nimi:scope-change', {
-      detail: { scope: connectedScope, viewKey: 'connection-1', retained: false, reason: 'connected' },
-    }));
-    target.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: { snapshot: connectedSnap },
-    }));
-
-    expect(onConnected).toHaveBeenCalledTimes(1);
-    expect(onTransientDisconnect).not.toHaveBeenCalled();
-    expect(onAccountRevoked).not.toHaveBeenCalled();
-    expect(detach.getState()).toMatchObject({
-      posture: 'connected',
-      viewKey: 'connection-1',
-      accountId: 'acct-1',
-      revocationLatched: false,
-    });
-
-    const disconnectedSnap: NimiSnapshotLike = {
-      identity: { status: 'signed-in', user: { accountId: 'acct-1' }, viewKey: 'identity-1' },
-      runtime: { status: 'disconnected', reason: 'manual-disconnect' },
-      pendingRevocation: false,
-      issue: null,
-      webView: null,
-    };
-    target.snapshot = disconnectedSnap;
-    target.dispatchEvent(new CustomEvent('nimi:scope-change', {
-      detail: { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' },
-    }));
-    target.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: { snapshot: disconnectedSnap },
-    }));
-
-    expect(onTransientDisconnect).toHaveBeenCalledTimes(1);
-    expect(onAccountRevoked).not.toHaveBeenCalled();
-    expect(detach.getState()).toMatchObject({
-      posture: 'transient-disconnect',
-      viewKey: null,
-      revocationLatched: false,
-    });
-    detach();
-  });
-
-  it('enforces revocation-first for pendingRevocation + all 6 canonical codes, preserves revocationLatched on non-explicit signed-out, and clears ONLY on explicit runtime.reason === signed-out', () => {
-    expect(REVOCATION_REASON_CODES.size).toBe(6);
-
-    for (const code of REVOCATION_REASON_CODES) {
-      const target = new EventTarget();
-      const onAccountRevoked = vi.fn();
-      const detach = attachSiyuanScopeLifecycle(target, { onAccountRevoked });
-
-      target.dispatchEvent(new CustomEvent('nimi:state-change', {
-        detail: {
-          snapshot: {
-            identity: { status: 'signed-in', user: { accountId: 'acct-1' } },
-            runtime: { status: 'unavailable' },
-            pendingRevocation: false,
-            issue: { area: 'runtime', reasonCode: code, message: 'Revoked' },
-            webView: null,
-          } satisfies NimiSnapshotLike,
-        },
-      }));
-
-      expect(detach.getState().revocationLatched).toBe(true);
-      expect(detach.getState().posture).toBe('revoked');
-      expect(onAccountRevoked).toHaveBeenCalledTimes(1);
-      detach();
-    }
-
-    // Same-tick unexpected sign-out: nimi:revoked -> nimi:scope-change(revoked) -> nimi:state-change(identity: signed-out, runtime.reason !== 'signed-out')
-    const target = new EventTarget() as EventTarget & { snapshot?: NimiSnapshotLike };
     const onAccountRevoked = vi.fn();
     const detach = attachSiyuanScopeLifecycle(target, { onAccountRevoked });
-
-    target.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'SDK_LOCAL_APP_UNAUTHENTICATED' } }));
-    expect(detach.getState().revocationLatched).toBe(true);
-
-    const nonExplicitSignOutSnap: NimiSnapshotLike = {
-      identity: { status: 'signed-out' },
-      runtime: { status: 'unavailable' },
-      pendingRevocation: false,
-      issue: null,
-      webView: null,
-    };
-    target.snapshot = nonExplicitSignOutSnap;
-    target.dispatchEvent(new CustomEvent('nimi:scope-change', {
-      detail: { scope: null, viewKey: null, retained: false, reason: 'revoked' },
-    }));
-    target.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: { snapshot: nonExplicitSignOutSnap },
-    }));
-    expect(detach.getState().revocationLatched).toBe(true);
     expect(detach.getState().posture).toBe('revoked');
-
-    // Disconnected without runtime.reason === 'signed-out' ALSO preserves revocationLatched
-    target.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: {
-        snapshot: {
-          identity: { status: 'signed-out' },
-          runtime: { status: 'disconnected' },
-          pendingRevocation: false,
-          issue: null,
-          webView: null,
-        } satisfies NimiSnapshotLike,
-      },
-    }));
-    expect(detach.getState().revocationLatched).toBe(true);
-
-    // Explicit runtime.reason === 'signed-out' STILL keeps revocationLatched if pendingRevocation === true
-    target.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: {
-        snapshot: {
-          identity: { status: 'signed-out' },
-          runtime: { status: 'disconnected', reason: 'signed-out' },
-          pendingRevocation: true,
-          issue: null,
-          webView: null,
-        } satisfies NimiSnapshotLike,
-      },
-    }));
-    expect(detach.getState().revocationLatched).toBe(true);
-
-    // Explicit runtime.reason === 'signed-out' STILL keeps revocationLatched if issue.reasonCode is a revocation code
-    target.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: {
-        snapshot: {
-          identity: { status: 'signed-out' },
-          runtime: { status: 'disconnected', reason: 'signed-out' },
-          pendingRevocation: false,
-          issue: { area: 'runtime', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED', message: 'Paused' },
-          webView: null,
-        } satisfies NimiSnapshotLike,
-      },
-    }));
-    expect(detach.getState().revocationLatched).toBe(true);
-
-    // ONLY explicit runtime.reason === 'signed-out' with pendingRevocation === false and no revocation code clears latch
-    target.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: {
-        snapshot: {
-          identity: { status: 'signed-out' },
-          runtime: { status: 'disconnected', reason: 'signed-out' },
-          pendingRevocation: false,
-          issue: null,
-          webView: null,
-        } satisfies NimiSnapshotLike,
-      },
-    }));
+    expect(onAccountRevoked).toHaveBeenCalledTimes(1);
+    target.snapshot = { ...initial, runtime: { status: 'connecting' }, view: null };
+    target.dispatchEvent(new Event('nimi:state-change'));
     expect(detach.getState().revocationLatched).toBe(false);
-    expect(detach.getState().posture).toBe('signed-out');
+    expect(detach.getState().viewKey).toBeNull();
+    target.snapshot = initial;
+    target.dispatchEvent(new Event('nimi:state-change'));
+    expect(detach.getState().posture).toBe('connected');
     detach();
   });
 
   it('aborts in-flight AI generation and blocks stale writes across notebook switch, reload, and account revocation', async () => {
     const mount = document.createElement('div');
     document.body.appendChild(mount);
-    const shellTarget = new EventTarget();
+    const shellTarget = Object.assign(new EventTarget(), { snapshot: connectedSnapshot() });
     const insertedBodies: Array<Record<string, unknown>> = [];
     let writeAbortObserved = false;
     let releasePendingWrite!: () => void;
@@ -532,24 +351,15 @@ describe('SiYuan Knowledge Copilot & Shell Lifecycle', () => {
     expect(insertedBodies).toHaveLength(0);
 
     // 4. Account revocation clears output and latches revocation (blocking further runs & writes)
-    shellTarget.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
+    shellTarget.snapshot = { ...shellTarget.snapshot, revoked: true, view: null };
+    shellTarget.dispatchEvent(new Event('nimi:state-change'));
     expect(controller.isRevocationLatched()).toBe(true);
     expect(controller.getOutputText()).toBe('');
     expect(runBtn.disabled).toBe(true);
     expect(createBtn.disabled).toBe(true);
 
-    // Non-explicit signed-out keeps revocation latched in the overlay
-    shellTarget.dispatchEvent(new CustomEvent('nimi:state-change', {
-      detail: {
-        snapshot: {
-          identity: { status: 'signed-out' },
-          runtime: { status: 'unavailable' },
-          pendingRevocation: false,
-          issue: null,
-          webView: null,
-        } satisfies NimiSnapshotLike,
-      },
-    }));
+    shellTarget.snapshot = { ...shellTarget.snapshot, identity: { status: 'signed-out' }, runtime: { status: 'unavailable' } };
+    shellTarget.dispatchEvent(new Event('nimi:state-change'));
     expect(controller.isRevocationLatched()).toBe(true);
     expect(runBtn.disabled).toBe(true);
 
