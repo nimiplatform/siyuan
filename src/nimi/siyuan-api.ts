@@ -22,12 +22,29 @@ export interface SiyuanBlockView {
   readonly updated?: string;
 }
 
+export interface SiyuanWriteFenceToken {
+  readonly sessionEpoch: number;
+  readonly windowEpoch: number;
+  readonly backendInstanceId: string;
+  readonly workspaceDir: string;
+}
+
+export interface SiyuanWriteRequestFence {
+  readonly sessionEpoch?: number;
+  readonly windowEpoch?: number;
+  readonly backendInstanceId?: string;
+  readonly workspaceDir?: string;
+  readonly expectedNotebookId?: string;
+  readonly expectedParentBlockId?: string;
+}
+
 export interface SiyuanRuntimeInfo {
   readonly appUrl: string;
   readonly origin: string;
   readonly port: number;
   readonly version: string;
   readonly workspaceDir: string;
+  readonly writeFence?: SiyuanWriteFenceToken | null;
 }
 
 export interface SiyuanKnowledgeSnapshot {
@@ -36,6 +53,7 @@ export interface SiyuanKnowledgeSnapshot {
   readonly recentDocs: readonly SiyuanBlockView[];
   readonly totalBlocks: number;
   readonly workspaceDir: string;
+  readonly writeFence?: SiyuanWriteFenceToken | null;
 }
 
 export interface SiyuanInsertNoteResult {
@@ -77,6 +95,7 @@ export async function fetchSiyuanRuntimeInfo(
     port: data.port,
     version: data.version,
     workspaceDir: data.workspaceDir,
+    ...(data.writeFence !== undefined ? { writeFence: data.writeFence } : {}),
   };
 }
 
@@ -96,6 +115,7 @@ export async function fetchSiyuanKnowledgeSnapshot(
     recentDocs: Array.isArray(data.recentDocs) ? data.recentDocs : [],
     totalBlocks: typeof data.totalBlocks === 'number' ? data.totalBlocks : 0,
     workspaceDir: data.workspaceDir,
+    ...(data.writeFence !== undefined ? { writeFence: data.writeFence } : {}),
   };
 }
 
@@ -159,6 +179,7 @@ export async function insertSiyuanNote(
     readonly parentBlockId?: string;
     readonly title?: string;
     readonly markdown: string;
+    readonly fence?: SiyuanWriteRequestFence;
   },
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,

@@ -11,7 +11,7 @@ export const ASSISTANT_SLOT_ID = 'assistant';
 export type CopilotTaskMode = 'qa' | 'summarize' | 'draft' | 'sql';
 
 export type CopilotRunResult =
-  | { readonly status: 'completed'; readonly text: string }
+  | { readonly status: 'completed'; readonly text: string; readonly viewKey?: string }
   | { readonly status: 'canceled'; readonly text: string }
   | { readonly status: 'connection-required'; readonly blocked: NimiRequireRuntimeBlockedResult }
   | { readonly status: 'failed'; readonly message: string; readonly text: string };
@@ -99,6 +99,7 @@ export function buildCopilotMessages(ctx: CopilotPromptContext): NimiLocalAppTex
 export async function runCopilotStream(options: {
   readonly context: CopilotPromptContext;
   readonly signal?: AbortSignal;
+  readonly shouldContinue?: () => boolean;
   readonly onDelta?: (accumulatedText: string) => void;
   readonly requireRuntime?: typeof requireNimiRuntime;
 }): Promise<CopilotRunResult> {
@@ -110,11 +111,19 @@ export async function runCopilotStream(options: {
     sql: 'SiYuan SQL Query Helper',
   };
 
+  if (options.signal?.aborted || options.shouldContinue?.() === false) {
+    return { status: 'canceled', text: '' };
+  }
+
   const runtimeResult = await requireRuntime({
     feature: featureLabel[options.context.mode],
     action: 'ai',
     slotId: ASSISTANT_SLOT_ID,
   });
+
+  if (options.signal?.aborted || options.shouldContinue?.() === false) {
+    return { status: 'canceled', text: '' };
+  }
 
   if (isNimiConnectionRequiredResult(runtimeResult)) {
     return { status: 'connection-required', blocked: runtimeResult };
@@ -124,7 +133,7 @@ export async function runCopilotStream(options: {
   }
 
   const { scope } = runtimeResult;
-  if (options.signal?.aborted || scope.signal.aborted) {
+  if (options.signal?.aborted || scope.signal.aborted || options.shouldContinue?.() === false) {
     return { status: 'canceled', text: '' };
   }
 
@@ -139,6 +148,11 @@ export async function runCopilotStream(options: {
   let accumulated = '';
   let canceled = false;
 
+  const isFencedOut = (): boolean => canceled
+    || Boolean(options.signal?.aborted)
+    || scope.signal.aborted
+    || options.shouldContinue?.() === false;
+
   const cancelStream = (): void => {
     if (canceled) return;
     canceled = true;
@@ -148,11 +162,18 @@ export async function runCopilotStream(options: {
   options.signal?.addEventListener('abort', cancelStream, { once: true });
   scope.signal.addEventListener('abort', cancelStream, { once: true });
 
+  if (isFencedOut()) {
+    cancelStream();
+    options.signal?.removeEventListener('abort', cancelStream);
+    scope.signal.removeEventListener('abort', cancelStream);
+    return { status: 'canceled', text: '' };
+  }
+
   try {
     for await (const event of stream) {
-      if (canceled || options.signal?.aborted || scope.signal.aborted) {
+      if (isFencedOut()) {
         cancelStream();
-        return { status: 'canceled', text: accumulated };
+        return { status: 'canceled', text: '' };
       }
       if (event.type === 'delta') {
         accumulated += event.text;
@@ -167,13 +188,14 @@ export async function runCopilotStream(options: {
         break;
       }
     }
-    if (canceled || options.signal?.aborted || scope.signal.aborted) {
-      return { status: 'canceled', text: accumulated };
+    if (isFencedOut()) {
+      cancelStream();
+      return { status: 'canceled', text: '' };
     }
-    return { status: 'completed', text: accumulated };
+    return { status: 'completed', text: accumulated, viewKey: scope.viewKey };
   } catch (error) {
-    if (canceled || options.signal?.aborted || scope.signal.aborted) {
-      return { status: 'canceled', text: accumulated };
+    if (isFencedOut()) {
+      return { status: 'canceled', text: '' };
     }
     return {
       status: 'failed',

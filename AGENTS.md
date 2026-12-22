@@ -1,15 +1,15 @@
 # SiYuan (思源笔记) — Nimi App Engineering Guide
 
-This repository contains the Nimi v2 local-first adaptation of **SiYuan** (`io.github.nimiplatform.siyuan`, carriers `managed-web` and `web`, dev port `4495`).
+This repository contains the Nimi v2 local-first native Electron adaptation of **SiYuan** (`io.github.nimiplatform.siyuan`, carrier `native`, dev renderer port `4495`).
 
 ## Product & Non-Intrusive Boundaries
 
-- Preserve upstream AGPL-3.0 `LICENSE` and SiYuan's red-coral (`#d23f31`) + calm stone/slate multi-pane PKM workstation identity.
-- Keep all core PKM workflows (notebooks, documents, typed blocks with stable SiYuan Block IDs, `((block-ref))` and `[[wiki-link]]` backlinks, interactive SVG Knowledge Graph, SQL-like Query Studio, FSRS Flashcards, JSON/Markdown portability) 100% functional offline without Nimi sign-in.
-- Mount `<nimi-shell app-id="io.github.nimiplatform.siyuan"></nimi-shell>` as an empty sibling of `#root` in `index.html`.
-- Mount `<nimi-model-pill slot-id="knowledge_synthesizer">` only inside the on-demand AI Knowledge Synthesizer Drawer (`data-testid="sy-ai-drawer"`).
-- Retain all local notebooks, documents, blocks, and flashcards across transient disconnects (`nimi:scope-change` with `scope: null, retained: true`).
-- Provide `io.github.nimiplatform.siyuan.notes.v1` (`notes.list`, `notes.create_note`) passively via `scope.client.integration` with type-only `@nimiplatform/sdk/app` imports.
+- Preserve upstream AGPL-3.0 `LICENSE`, the embedded real upstream SiYuan Go + SQLite FTS5/SQLCipher kernel (`kernel/`), and the full Webpack desktop block editor (`app/`).
+- Keep all core PKM workflows (notebooks, documents, typed blocks with stable SiYuan Block IDs, `((block-ref))` backlinks, SQLite FTS5 full-text search, SQL queries, and flashcards) 100% functional offline without Nimi sign-in.
+- Mount `<nimi-shell app-id="io.github.nimiplatform.siyuan"></nimi-shell>` as an empty sibling of `#app` in `index.html`.
+- Keep Knowledge Copilot (`assistant` slot) strictly on demand via the subtle floating Copilot trigger (`Alt+K`) with zero persistent Nimi status bars or duplicate model chrome.
+- Enforce cross-window, reload, notebook, workspace, and account/session write fencing (epoch + `AbortSignal`) on both the renderer overlay and Electron main-process host, and unconditionally stop the SiYuan kernel and reset windows on Desktop `onSessionInvalidated`.
+- Provide `io.github.nimiplatform.siyuan.knowledge.v1` (`knowledge.list_notebooks`, `knowledge.search_blocks`, `knowledge.append_note`) via the fenced Electron main-process companion (`src-electron/knowledge-companion.ts`).
 
 <!-- nimicoding:managed:agents:start -->
 # Nimi Coding Managed Block

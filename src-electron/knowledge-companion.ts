@@ -25,6 +25,19 @@ export interface SiyuanKnowledgeProviderBackend {
     markdown: string,
     signal?: AbortSignal,
   ): Promise<{ readonly blockId: string; readonly parentId: string }>;
+  assertBlockInNotebook?(
+    blockId: string,
+    expectedNotebookId: string,
+    signal?: AbortSignal,
+  ): Promise<unknown>;
+  getWorkspaceDir?(): string;
+  getInstanceId?(): string;
+}
+
+export interface SiyuanCompanionFenceOptions {
+  readonly isFenceValid?: () => boolean;
+  readonly expectedWorkspaceDir?: string;
+  readonly expectedBackendInstanceId?: string;
 }
 
 export const SIYUAN_KNOWLEDGE_INTEGRATION_ID = 'io.github.nimiplatform.siyuan.knowledge.v1';
@@ -120,11 +133,49 @@ export class SiyuanKnowledgeCompanion {
   private readonly lifetime = new AbortController();
   private target?: string;
   private readonly active = new Map<string, AbortController>();
+  private writeQueue: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly integration: KnowledgeIntegrationClient,
     private readonly backend: SiyuanKnowledgeProviderBackend,
+    private readonly fence?: SiyuanCompanionFenceOptions,
   ) {}
+
+  private assertFence(signal: AbortSignal): void {
+    if (this.lifetime.signal.aborted || signal.aborted) {
+      throw new Error('KNOWLEDGE_SESSION_INVALIDATED');
+    }
+    if (this.fence?.isFenceValid && !this.fence.isFenceValid()) {
+      throw new Error('KNOWLEDGE_SESSION_INVALIDATED');
+    }
+    if (
+      this.fence?.expectedWorkspaceDir
+      && this.backend.getWorkspaceDir
+      && this.backend.getWorkspaceDir() !== this.fence.expectedWorkspaceDir
+    ) {
+      throw new Error('KNOWLEDGE_WRITE_FENCE_MISMATCH');
+    }
+    if (
+      this.fence?.expectedBackendInstanceId
+      && this.backend.getInstanceId
+      && this.backend.getInstanceId() !== this.fence.expectedBackendInstanceId
+    ) {
+      throw new Error('KNOWLEDGE_WRITE_FENCE_MISMATCH');
+    }
+  }
+
+  private enqueueWrite<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      this.assertFence(signal);
+      return task();
+    };
+    const result = this.writeQueue.then(run, run);
+    this.writeQueue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
 
   getTargetRef(): string | undefined {
     return this.target;
@@ -179,7 +230,7 @@ export class SiyuanKnowledgeCompanion {
     signal: AbortSignal,
   ): Promise<Record<string, unknown>> {
     const input = parseJsonObjectInput(rawInputJson);
-    signal.throwIfAborted();
+    this.assertFence(signal);
 
     switch (operation) {
       case 'knowledge.list_notebooks': {
@@ -285,21 +336,31 @@ export class SiyuanKnowledgeCompanion {
           parentBlockId = input.parent_block_id.trim();
         }
 
-        if (parentBlockId) {
-          const appended = await this.backend.appendBlock(parentBlockId, markdown, signal);
-          return {
-            mode: 'append_block',
-            parent_block_id: appended.parentId,
-            block_id: appended.blockId,
-          };
-        }
-
         let notebookId: string | undefined;
         if (input.notebook_id !== undefined) {
           if (typeof input.notebook_id !== 'string' || !isValidSiyuanId(input.notebook_id.trim())) {
             throw new Error('KNOWLEDGE_INVALID_INPUT');
           }
           notebookId = input.notebook_id.trim();
+        }
+
+        if (parentBlockId) {
+          return this.enqueueWrite(signal, async () => {
+            if (notebookId && this.backend.assertBlockInNotebook) {
+              try {
+                await this.backend.assertBlockInNotebook(parentBlockId, notebookId, signal);
+              } catch {
+                throw new Error('KNOWLEDGE_WRITE_FENCE_MISMATCH');
+              }
+            }
+            this.assertFence(signal);
+            const appended = await this.backend.appendBlock(parentBlockId, markdown, signal);
+            return {
+              mode: 'append_block',
+              parent_block_id: appended.parentId,
+              block_id: appended.blockId,
+            };
+          });
         }
 
         let rawDocPath = '';
@@ -317,16 +378,22 @@ export class SiyuanKnowledgeCompanion {
           rawDocPath = `/Note ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`;
         }
 
-        const targetNotebook = await this.backend.ensureWritableNotebook(notebookId, signal);
         const docPath = normalizeDocPath(rawDocPath);
-        const docId = await this.backend.createDocWithMd(targetNotebook.id, docPath, markdown, signal);
-        return {
-          mode: 'create_doc',
-          notebook_id: targetNotebook.id,
-          notebook_name: targetNotebook.name,
-          doc_path: docPath,
-          doc_id: docId,
-        };
+        return this.enqueueWrite(signal, async () => {
+          const targetNotebook = await this.backend.ensureWritableNotebook(notebookId, signal);
+          if (notebookId && targetNotebook.id !== notebookId) {
+            throw new Error('KNOWLEDGE_WRITE_FENCE_MISMATCH');
+          }
+          this.assertFence(signal);
+          const docId = await this.backend.createDocWithMd(targetNotebook.id, docPath, markdown, signal);
+          return {
+            mode: 'create_doc',
+            notebook_id: targetNotebook.id,
+            notebook_name: targetNotebook.name,
+            doc_path: docPath,
+            doc_id: docId,
+          };
+        });
       }
     }
   }
@@ -339,19 +406,23 @@ export class SiyuanKnowledgeCompanion {
   }
 
   private async handleCall(call: NimiIntegrationProviderCall): Promise<void> {
+    if (this.lifetime.signal.aborted) {
+      return;
+    }
     const controller = new AbortController();
+    const callSignal = AbortSignal.any([this.lifetime.signal, controller.signal]);
     this.active.set(call.callId, controller);
     try {
       let resultJson = '';
       let errorCode = '';
       try {
-        resultJson = JSON.stringify(await this.dispatch(call, controller.signal));
+        resultJson = JSON.stringify(await this.dispatch(call, callSignal));
       } catch (error) {
         errorCode = error instanceof Error && /^KNOWLEDGE_[A-Z0-9_]+$/u.test(error.message)
           ? error.message
           : 'KNOWLEDGE_REQUEST_FAILED';
       }
-      if (controller.signal.aborted || this.lifetime.signal.aborted) {
+      if (callSignal.aborted) {
         return;
       }
       await this.integration.completeProvider({

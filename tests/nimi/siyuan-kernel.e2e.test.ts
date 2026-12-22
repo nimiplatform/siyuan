@@ -15,6 +15,10 @@ import {
   SiyuanKnowledgeCompanion,
   type KnowledgeIntegrationClient,
 } from '../../src-electron/knowledge-companion.js';
+import {
+  SiyuanHostSessionCoordinator,
+  SiyuanWriteFenceError,
+} from '../../src-electron/session-lifecycle.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -259,6 +263,146 @@ describe('Real Upstream SiYuan Go + SQLite Kernel E2E', () => {
 
     // 10. Final clean shutdown and verify 0 orphan processes remain
     await backend2.stop();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(isPidAlive(info2.pid)).toBe(false);
+  });
+
+  it('preserves edited content blocks, ((block-ref)) backlinks, and FTS5 search index across reopen while enforcing cross-notebook fence and unconditional kernel stop on invalidation', async () => {
+    const tempUserData = await mkdtemp(path.join(os.tmpdir(), 'nimi-siyuan-backlinks-'));
+    tempDirs.push(tempUserData);
+
+    const coordinator = new SiyuanHostSessionCoordinator({
+      createBackend: () => {
+        const instance = new SiyuanBackend({
+          appRoot: REPO_ROOT,
+          userDataDir: tempUserData,
+          packaged: false,
+          startupTimeoutMs: 45_000,
+        });
+        activeBackends.push(instance);
+        return instance;
+      },
+      recreateWindowOnInvalidation: false,
+    });
+
+    const backend1 = coordinator.startInitialBackend();
+    coordinator.registerWindow(1);
+    const info1 = await backend1.waitForReady();
+    expect(isPidAlive(info1.pid)).toBe(true);
+
+    const notebookA = await backend1.createNotebook('Backlinks Vault A');
+    const notebookB = await backend1.createNotebook('Isolated Vault B');
+
+    const targetDocId = await backend1.createDocWithMd(
+      notebookA.id,
+      '/Knowledge/Target Note',
+      '# Target Note\n\nInitial block paragraph before edit.\n',
+    );
+    const appended = await backend1.appendBlock(targetDocId, 'Original block content pending revision.');
+    expect(appended.blockId).toMatch(/^[0-9]{14}-[0-9a-z]{7}$/u);
+
+    // 1. Edit content block in place via /api/block/updateBlock
+    const editedToken = `SIYUAN_EDITED_BLOCK_${Date.now()}`;
+    await backend1.updateBlock(
+      appended.blockId,
+      `Revised knowledge block content with unique search token ${editedToken}.`,
+    );
+
+    const kramdownBefore = await backend1.getBlockKramdown(appended.blockId);
+    expect(kramdownBefore.kramdown).toContain(editedToken);
+
+    // 2. Create a second document referencing the edited block via ((block-id "Anchor"))
+    const refToken = `SIYUAN_BACKLINK_SOURCE_${Date.now()}`;
+    const refDocId = await backend1.createDocWithMd(
+      notebookA.id,
+      '/Knowledge/Referencing Note',
+      `# Referencing Note\n\n${refToken} links directly to ((${appended.blockId} "Target Revised Block")).\n`,
+    );
+    expect(refDocId).toMatch(/^[0-9]{14}-[0-9a-z]{7}$/u);
+
+    // 3. Verify SQLite refs table, live /api/ref/getBacklink2, and live FTS5 search index before reopen
+    const refsBefore = await pollUntil(
+      () => backend1.querySql<{ block_id: string; def_block_id: string; root_id: string }>(
+        `SELECT block_id, def_block_id, root_id FROM refs WHERE def_block_id = '${appended.blockId}'`,
+      ),
+      (rows) => rows.length > 0,
+    );
+    expect(refsBefore.some((row) => row.def_block_id === appended.blockId && row.root_id === refDocId)).toBe(true);
+
+    const backlinksBefore = await pollUntil(
+      () => backend1.getBacklinks(appended.blockId),
+      (result) => result.linkRefsCount >= 1,
+    );
+    expect(backlinksBefore.linkRefsCount).toBeGreaterThanOrEqual(1);
+
+    const searchBefore = await pollUntil(
+      () => backend1.fullTextSearchBlocks(editedToken),
+      (blocks) => blocks.some((b) => b.id === appended.blockId),
+    );
+    expect(searchBefore.some((b) => b.id === appended.blockId)).toBe(true);
+
+    // 4. Verify live cross-notebook write fence rejects appending a Notebook A block under Notebook B
+    await expect(backend1.assertBlockInNotebook(appended.blockId, notebookA.id)).resolves.toMatchObject({
+      id: appended.blockId,
+      box: notebookA.id,
+    });
+    await expect(backend1.assertBlockInNotebook(appended.blockId, notebookB.id)).rejects.toThrow(
+      /Write fence mismatch/u,
+    );
+
+    const preInvalidationFence = coordinator.getWriteFenceToken()!;
+    expect(preInvalidationFence).not.toBeNull();
+
+    // 5. Unconditional onSessionInvalidated (with retryable: true!) MUST stop the real Go kernel process cleanly
+    await coordinator.handleSessionInvalidated({
+      reasonCode: 'SESSION_MAINTENANCE_RETRYABLE',
+      retryable: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(isPidAlive(info1.pid)).toBe(false);
+    expect(coordinator.getBackend()).toBeUndefined();
+
+    // 6. Reopen a brand-new siyuan-kernel process against the SAME workspace via coordinator
+    const backend2 = await coordinator.ensureBackendForRenderer();
+    coordinator.registerWindow(2);
+    const info2 = await backend2.waitForReady();
+    expect(info2.pid).toBeGreaterThan(0);
+    expect(info2.pid).not.toBe(info1.pid);
+    expect(isPidAlive(info2.pid)).toBe(true);
+
+    // Stale pre-invalidation write fence token MUST fail closed against the reopened kernel
+    expect(() => coordinator.assertWriteFence(preInvalidationFence, {
+      mode: 'append',
+      notebookId: notebookA.id,
+      parentBlockId: targetDocId,
+    })).toThrowError(SiyuanWriteFenceError);
+
+    // 7. Re-verify edited block content, block reference, backlinks, and full-text search index AFTER reopen!
+    const kramdownAfter = await backend2.getBlockKramdown(appended.blockId);
+    expect(kramdownAfter.kramdown).toContain(editedToken);
+
+    const refsAfter = await pollUntil(
+      () => backend2.querySql<{ block_id: string; def_block_id: string; root_id: string }>(
+        `SELECT block_id, def_block_id, root_id FROM refs WHERE def_block_id = '${appended.blockId}'`,
+      ),
+      (rows) => rows.length > 0,
+    );
+    expect(refsAfter.some((row) => row.def_block_id === appended.blockId && row.root_id === refDocId)).toBe(true);
+
+    const backlinksAfter = await pollUntil(
+      () => backend2.getBacklinks(appended.blockId),
+      (result) => result.linkRefsCount >= 1,
+    );
+    expect(backlinksAfter.linkRefsCount).toBeGreaterThanOrEqual(1);
+
+    const searchAfter = await pollUntil(
+      () => backend2.fullTextSearchBlocks(editedToken),
+      (blocks) => blocks.some((b) => b.id === appended.blockId),
+    );
+    expect(searchAfter.some((b) => b.id === appended.blockId)).toBe(true);
+
+    // 8. Clean shutdown via coordinator and confirm zero orphan processes remain
+    await coordinator.shutdown();
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(isPidAlive(info2.pid)).toBe(false);
   });

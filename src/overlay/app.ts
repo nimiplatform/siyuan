@@ -13,6 +13,8 @@ import {
   runSiyuanReadOnlySql,
   searchSiyuanBlocks,
   type SiyuanKnowledgeSnapshot,
+  type SiyuanWriteFenceToken,
+  type SiyuanWriteRequestFence,
 } from '../nimi/siyuan-api.js';
 
 const SPARK_ICON_SVG = `<svg class="sy-ai-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -48,7 +50,37 @@ export interface SiyuanOverlayController {
   readonly closeDrawer: () => void;
   readonly getMode: () => CopilotTaskMode;
   readonly getOutputText: () => string;
+  readonly isRevocationLatched: () => boolean;
   readonly destroy: () => void;
+}
+
+interface OutputOriginFence {
+  readonly accountEpoch: number;
+  readonly accountId: string | null;
+  readonly viewKey: string | null;
+  readonly workspaceEpoch: number;
+  readonly workspaceDir: string;
+  readonly writeFence: SiyuanWriteFenceToken | null;
+  readonly notebookId: string;
+  readonly docId: string;
+}
+
+function sameHostWriteFence(
+  a: SiyuanWriteFenceToken | null,
+  b: SiyuanWriteFenceToken | null,
+): boolean {
+  if (!a && !b) {
+    return true;
+  }
+  if (!a || !b) {
+    return false;
+  }
+  return (
+    a.sessionEpoch === b.sessionEpoch
+    && a.windowEpoch === b.windowEpoch
+    && a.backendInstanceId === b.backendInstanceId
+    && a.workspaceDir === b.workspaceDir
+  );
 }
 
 export function mountSiyuanOverlayApp(
@@ -57,6 +89,7 @@ export function mountSiyuanOverlayApp(
     readonly skipIframeBoot?: boolean;
     readonly requireRuntime?: Parameters<typeof runCopilotStream>[0]['requireRuntime'];
     readonly fetchImpl?: typeof fetch;
+    readonly shellElement?: EventTarget | null;
   } = {},
 ): SiyuanOverlayController {
   mountPoint.replaceChildren();
@@ -300,14 +333,24 @@ export function mountSiyuanOverlayApp(
   let activeMode: CopilotTaskMode = 'qa';
   let drawerOpen = false;
   let outputText = '';
+  let hasLoadedSnapshot = false;
   let latestSnapshot: SiyuanKnowledgeSnapshot = {
     version: '3.9.0',
     notebooks: [],
     recentDocs: [],
     totalBlocks: 0,
     workspaceDir: '',
+    writeFence: null,
   };
+  let accountEpoch = 0;
+  let workspaceEpoch = 0;
+  let targetEpoch = 0;
+  let currentAccountId: string | null = null;
+  let currentViewKey: string | null = null;
+  let revocationLatched = false;
+  let outputOriginFence: OutputOriginFence | null = null;
   let activeRunController: AbortController | null = null;
+  let activeWriteController: AbortController | null = null;
   let destroyed = false;
 
   const setStatus = (message: string, tone: 'neutral' | 'error' | 'success' = 'neutral'): void => {
@@ -322,8 +365,60 @@ export function mountSiyuanOverlayApp(
     if (tone === 'success') statusBanner.classList.add('is-success');
   };
 
+  const isOutputFenceValidForWrite = (mode: 'create' | 'append'): boolean => {
+    if (
+      destroyed
+      || revocationLatched
+      || Boolean(activeRunController)
+      || Boolean(activeWriteController)
+      || !outputText.trim()
+      || !outputOriginFence
+    ) {
+      return false;
+    }
+    if (
+      outputOriginFence.accountEpoch !== accountEpoch
+      || outputOriginFence.accountId !== currentAccountId
+      || (outputOriginFence.viewKey !== null && currentViewKey !== null && currentViewKey !== outputOriginFence.viewKey)
+      || outputOriginFence.workspaceEpoch !== workspaceEpoch
+      || outputOriginFence.workspaceDir !== latestSnapshot.workspaceDir
+      || !sameHostWriteFence(outputOriginFence.writeFence, latestSnapshot.writeFence ?? null)
+    ) {
+      return false;
+    }
+    if (outputOriginFence.notebookId && notebookSelect.value !== outputOriginFence.notebookId) {
+      return false;
+    }
+    if (mode === 'append') {
+      if (!docSelect.value) {
+        return false;
+      }
+      if (outputOriginFence.docId && docSelect.value !== outputOriginFence.docId) {
+        return false;
+      }
+      if (notebookSelect.value) {
+        const selectedDoc = latestSnapshot.recentDocs.find((doc) => doc.id === docSelect.value);
+        if (selectedDoc && selectedDoc.box && selectedDoc.box !== notebookSelect.value) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  const syncActionButtons = (): void => {
+    const busy = Boolean(activeRunController) || Boolean(activeWriteController);
+    runBtn.disabled = busy || revocationLatched;
+    cancelBtn.disabled = !activeRunController;
+    createDocBtn.disabled = !isOutputFenceValidForWrite('create');
+    appendBtn.disabled = !isOutputFenceValidForWrite('append');
+  };
+
   const renderOutput = (text: string): void => {
     outputText = text;
+    if (!text.trim()) {
+      outputOriginFence = null;
+    }
     outputBox.replaceChildren();
     if (!text.trim()) {
       const p = document.createElement('p');
@@ -333,14 +428,57 @@ export function mountSiyuanOverlayApp(
     } else {
       outputBox.textContent = text;
     }
-    const hasText = Boolean(text.trim());
-    createDocBtn.disabled = !hasText || Boolean(activeRunController);
-    appendBtn.disabled = !hasText || !docSelect.value || Boolean(activeRunController);
     runSqlBtn.hidden = activeMode !== 'sql' && !extractSqlFromCopilotOutput(text);
+    syncActionButtons();
+  };
+
+  const cancelActiveWrite = (): boolean => {
+    if (!activeWriteController) {
+      return false;
+    }
+    const controller = activeWriteController;
+    activeWriteController = null;
+    controller.abort(new Error('Write aborted by context change'));
+    syncActionButtons();
+    return true;
+  };
+
+  const cancelActiveRun = (): boolean => {
+    if (!activeRunController) {
+      syncActionButtons();
+      return false;
+    }
+    const controller = activeRunController;
+    activeRunController = null;
+    controller.abort(new Error('Generation aborted'));
+    syncActionButtons();
+    return true;
   };
 
   const populateSelectors = (snapshot: SiyuanKnowledgeSnapshot): void => {
-    latestSnapshot = snapshot;
+    const workspaceChanged = hasLoadedSnapshot && (
+      snapshot.workspaceDir !== latestSnapshot.workspaceDir
+      || !sameHostWriteFence(latestSnapshot.writeFence ?? null, snapshot.writeFence ?? null)
+    );
+    hasLoadedSnapshot = true;
+    latestSnapshot = {
+      ...snapshot,
+      writeFence: snapshot.writeFence ?? null,
+    };
+
+    if (workspaceChanged) {
+      workspaceEpoch += 1;
+      const stoppedRun = cancelActiveRun();
+      const stoppedWrite = cancelActiveWrite();
+      outputOriginFence = null;
+      renderOutput('');
+      sqlResultsBox.classList.remove('is-visible');
+      sqlResultsBox.replaceChildren();
+      if (stoppedRun || stoppedWrite) {
+        setStatus('Workspace or host session changed — aborted in-flight operation.', 'error');
+      }
+    }
+
     const prevNotebook = notebookSelect.value;
     const prevDoc = docSelect.value;
 
@@ -381,17 +519,17 @@ export function mountSiyuanOverlayApp(
     }
 
     statsSpan.textContent = `v${snapshot.version} · ${openNotebooks.length} notebook(s) · ${snapshot.totalBlocks} block(s)`;
-    appendBtn.disabled = !outputText.trim() || !docSelect.value || Boolean(activeRunController);
+    syncActionButtons();
   };
 
-  const refreshSnapshot = async (): Promise<void> => {
+  const refreshSnapshot = async (signal?: AbortSignal): Promise<void> => {
     try {
-      const snapshot = await fetchSiyuanKnowledgeSnapshot(fetchImpl);
-      if (!destroyed) {
+      const snapshot = await fetchSiyuanKnowledgeSnapshot(fetchImpl, signal);
+      if (!destroyed && !signal?.aborted) {
         populateSelectors(snapshot);
       }
     } catch (error) {
-      if (!destroyed) {
+      if (!destroyed && !signal?.aborted) {
         statsSpan.textContent = error instanceof Error ? error.message : 'Unable to query SiYuan kernel.';
       }
     }
@@ -428,19 +566,8 @@ export function mountSiyuanOverlayApp(
     triggerBtn.setAttribute('aria-expanded', 'false');
   };
 
-  const cancelActiveRun = (): void => {
-    if (activeRunController) {
-      activeRunController.abort();
-      activeRunController = null;
-    }
-    runBtn.disabled = false;
-    cancelBtn.disabled = true;
-    createDocBtn.disabled = !outputText.trim();
-    appendBtn.disabled = !outputText.trim() || !docSelect.value;
-  };
-
   const handleRunCopilot = async (): Promise<void> => {
-    if (activeRunController) {
+    if (activeRunController || activeWriteController || revocationLatched) {
       return;
     }
     setStatus('');
@@ -449,14 +576,40 @@ export function mountSiyuanOverlayApp(
 
     const controller = new AbortController();
     activeRunController = controller;
-    runBtn.disabled = true;
-    cancelBtn.disabled = false;
-    createDocBtn.disabled = true;
-    appendBtn.disabled = true;
+    outputOriginFence = null;
+    syncActionButtons();
 
     try {
-      await refreshSnapshot();
-      const notebookId = notebookSelect.value || undefined;
+      await refreshSnapshot(controller.signal);
+      if (destroyed || controller.signal.aborted || activeRunController !== controller || revocationLatched) {
+        return;
+      }
+
+      const capturedAccountEpoch = accountEpoch;
+      const capturedAccountId = currentAccountId;
+      const capturedWorkspaceEpoch = workspaceEpoch;
+      const capturedTargetEpoch = targetEpoch;
+      const capturedNotebookId = notebookSelect.value;
+      const capturedDocId = docSelect.value;
+      const capturedWorkspaceDir = latestSnapshot.workspaceDir;
+      const capturedWriteFence = latestSnapshot.writeFence ?? null;
+
+      const isRunFenceValid = (): boolean => (
+        !destroyed
+        && !revocationLatched
+        && !controller.signal.aborted
+        && activeRunController === controller
+        && accountEpoch === capturedAccountEpoch
+        && currentAccountId === capturedAccountId
+        && workspaceEpoch === capturedWorkspaceEpoch
+        && targetEpoch === capturedTargetEpoch
+        && notebookSelect.value === capturedNotebookId
+        && docSelect.value === capturedDocId
+        && latestSnapshot.workspaceDir === capturedWorkspaceDir
+        && sameHostWriteFence(latestSnapshot.writeFence ?? null, capturedWriteFence)
+      );
+
+      const notebookId = capturedNotebookId || undefined;
       const filterText = searchInput.value.trim() || undefined;
       const matchedBlocks = await searchSiyuanBlocks(
         {
@@ -468,10 +621,17 @@ export function mountSiyuanOverlayApp(
         controller.signal,
       ).catch(() => []);
 
+      if (!isRunFenceValid()) {
+        return;
+      }
+
       let selectedDocTitle: string | undefined;
       let selectedDocMarkdown: string | undefined;
-      if (docSelect.value) {
-        const exported = await fetchSiyuanDocContent(docSelect.value, fetchImpl, controller.signal).catch(() => null);
+      if (capturedDocId) {
+        const exported = await fetchSiyuanDocContent(capturedDocId, fetchImpl, controller.signal).catch(() => null);
+        if (!isRunFenceValid()) {
+          return;
+        }
         if (exported) {
           selectedDocTitle = exported.hPath;
           selectedDocMarkdown = exported.content;
@@ -491,19 +651,30 @@ export function mountSiyuanOverlayApp(
           userPrompt,
         },
         signal: controller.signal,
+        shouldContinue: isRunFenceValid,
         requireRuntime: options.requireRuntime,
         onDelta: (accumulated) => {
-          if (!destroyed) {
+          if (isRunFenceValid()) {
             renderOutput(accumulated);
           }
         },
       });
 
-      if (destroyed) {
+      if (!isRunFenceValid()) {
         return;
       }
 
       if (result.status === 'completed') {
+        outputOriginFence = {
+          accountEpoch: capturedAccountEpoch,
+          accountId: capturedAccountId,
+          viewKey: result.viewKey ?? currentViewKey,
+          workspaceEpoch: capturedWorkspaceEpoch,
+          workspaceDir: capturedWorkspaceDir,
+          writeFence: capturedWriteFence,
+          notebookId: capturedNotebookId,
+          docId: capturedDocId,
+        };
         renderOutput(result.text);
         setStatus('Generation completed.', 'success');
       } else if (result.status === 'connection-required') {
@@ -525,10 +696,7 @@ export function mountSiyuanOverlayApp(
         activeRunController = null;
       }
       if (!destroyed) {
-        runBtn.disabled = false;
-        cancelBtn.disabled = true;
-        createDocBtn.disabled = !outputText.trim();
-        appendBtn.disabled = !outputText.trim() || !docSelect.value;
+        syncActionButtons();
       }
     }
   };
@@ -577,17 +745,57 @@ export function mountSiyuanOverlayApp(
     if (!markdown) {
       return;
     }
+    if (!isOutputFenceValidForWrite(mode)) {
+      setStatus('Write blocked: active notebook, document, workspace, or account changed.', 'error');
+      return;
+    }
+
+    const writeController = new AbortController();
+    activeWriteController = writeController;
+    const capturedAccountEpoch = accountEpoch;
+    const capturedWorkspaceEpoch = workspaceEpoch;
+    const capturedTargetEpoch = targetEpoch;
+    const targetNotebookId = notebookSelect.value || undefined;
+    const targetParentBlockId = mode === 'append' ? (docSelect.value || undefined) : undefined;
+    const hostFence = latestSnapshot.writeFence ?? null;
+    const fence: SiyuanWriteRequestFence | undefined = hostFence
+      ? {
+          sessionEpoch: hostFence.sessionEpoch,
+          windowEpoch: hostFence.windowEpoch,
+          backendInstanceId: hostFence.backendInstanceId,
+          workspaceDir: hostFence.workspaceDir,
+          expectedNotebookId: targetNotebookId,
+          expectedParentBlockId: targetParentBlockId,
+        }
+      : {
+          workspaceDir: latestSnapshot.workspaceDir || undefined,
+          expectedNotebookId: targetNotebookId,
+          expectedParentBlockId: targetParentBlockId,
+        };
+
+    syncActionButtons();
     try {
       const result = await insertSiyuanNote(
         {
           mode,
-          notebookId: notebookSelect.value || undefined,
-          parentBlockId: mode === 'append' ? docSelect.value : undefined,
+          notebookId: targetNotebookId,
+          parentBlockId: targetParentBlockId,
           title: mode === 'create' ? (titleInput.value.trim() || undefined) : undefined,
           markdown,
+          fence,
         },
         fetchImpl,
+        writeController.signal,
       );
+      if (
+        destroyed
+        || writeController.signal.aborted
+        || accountEpoch !== capturedAccountEpoch
+        || workspaceEpoch !== capturedWorkspaceEpoch
+        || targetEpoch !== capturedTargetEpoch
+      ) {
+        return;
+      }
       if (result.mode === 'create') {
         setStatus(`Created SiYuan document ${result.docPath || result.docId} in "${result.notebookName || 'Notes'}".`, 'success');
       } else {
@@ -595,7 +803,16 @@ export function mountSiyuanOverlayApp(
       }
       await refreshSnapshot();
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Failed to write note into SiYuan.', 'error');
+      if (!destroyed && !writeController.signal.aborted) {
+        setStatus(error instanceof Error ? error.message : 'Failed to write note into SiYuan.', 'error');
+      }
+    } finally {
+      if (activeWriteController === writeController) {
+        activeWriteController = null;
+      }
+      if (!destroyed) {
+        syncActionButtons();
+      }
     }
   };
 
@@ -608,12 +825,47 @@ export function mountSiyuanOverlayApp(
   refreshBtn.addEventListener('click', () => void refreshSnapshot());
   folderBtn.addEventListener('click', () => void openSiyuanWorkspaceDir(fetchImpl).catch(() => undefined));
   runBtn.addEventListener('click', () => void handleRunCopilot());
-  cancelBtn.addEventListener('click', cancelActiveRun);
+  cancelBtn.addEventListener('click', () => {
+    cancelActiveRun();
+  });
   runSqlBtn.addEventListener('click', () => void handleRunSqlLive());
   createDocBtn.addEventListener('click', () => void handleInsertNote('create'));
   appendBtn.addEventListener('click', () => void handleInsertNote('append'));
+
+  notebookSelect.addEventListener('change', () => {
+    targetEpoch += 1;
+    if (docSelect.value && notebookSelect.value) {
+      const selectedDoc = latestSnapshot.recentDocs.find((doc) => doc.id === docSelect.value);
+      if (selectedDoc && selectedDoc.box && selectedDoc.box !== notebookSelect.value) {
+        docSelect.value = '';
+      }
+    }
+    const stoppedRun = cancelActiveRun();
+    const stoppedWrite = cancelActiveWrite();
+    if (stoppedRun || stoppedWrite) {
+      outputOriginFence = null;
+      if (stoppedRun) {
+        renderOutput('');
+      }
+      setStatus('Target notebook changed — aborted in-flight operation to prevent cross-notebook write.', 'error');
+    } else if (outputOriginFence && outputOriginFence.notebookId && outputOriginFence.notebookId !== notebookSelect.value) {
+      setStatus('Target notebook changed — regenerate in this notebook before writing.', 'neutral');
+    }
+    syncActionButtons();
+  });
+
   docSelect.addEventListener('change', () => {
-    appendBtn.disabled = !outputText.trim() || !docSelect.value || Boolean(activeRunController);
+    targetEpoch += 1;
+    const stoppedRun = cancelActiveRun();
+    const stoppedWrite = cancelActiveWrite();
+    if (stoppedRun || stoppedWrite) {
+      outputOriginFence = null;
+      if (stoppedRun) {
+        renderOutput('');
+      }
+      setStatus('Target document changed — aborted in-flight operation.', 'error');
+    }
+    syncActionButtons();
   });
 
   for (const [mode, btn] of tabButtons.entries()) {
@@ -631,17 +883,72 @@ export function mountSiyuanOverlayApp(
   };
   window.addEventListener('keydown', handleKeydown);
 
-  const shellEl = document.querySelector('nimi-shell');
+  const handleWindowUnload = (): void => {
+    workspaceEpoch += 1;
+    cancelActiveRun();
+    cancelActiveWrite();
+  };
+  window.addEventListener('beforeunload', handleWindowUnload);
+  window.addEventListener('pagehide', handleWindowUnload);
+
+  const shellEl = options.shellElement !== undefined
+    ? options.shellElement
+    : document.querySelector('nimi-shell');
+  const clearAccountScopedState = (): void => {
+    accountEpoch += 1;
+    cancelActiveRun();
+    cancelActiveWrite();
+    outputOriginFence = null;
+    renderOutput('');
+    sqlResultsBox.classList.remove('is-visible');
+    sqlResultsBox.replaceChildren();
+    setStatus('');
+  };
   const detachLifecycle = attachSiyuanScopeLifecycle(shellEl, {
-    onTransientDisconnect: () => {
+    onConnected: (detail) => {
+      const nextViewKey = detail.viewKey ?? null;
+      if (currentViewKey !== null && nextViewKey !== null && currentViewKey !== nextViewKey) {
+        accountEpoch += 1;
+        cancelActiveRun();
+        cancelActiveWrite();
+      }
+      currentViewKey = nextViewKey;
+      revocationLatched = false;
+      syncActionButtons();
+    },
+    onTransientDisconnect: (detail) => {
       cancelActiveRun();
+      cancelActiveWrite();
+      if (detail.retained !== true) {
+        accountEpoch += 1;
+        outputOriginFence = null;
+      }
+      syncActionButtons();
+    },
+    onAccountChanged: () => {
+      clearAccountScopedState();
     },
     onAccountRevoked: () => {
-      cancelActiveRun();
-      renderOutput('');
-      sqlResultsBox.classList.remove('is-visible');
-      sqlResultsBox.replaceChildren();
-      setStatus('');
+      clearAccountScopedState();
+    },
+    onStateChange: (state) => {
+      const prevAccountId = currentAccountId;
+      const prevViewKey = currentViewKey;
+      revocationLatched = state.revocationLatched;
+      currentAccountId = state.accountId;
+      currentViewKey = state.viewKey;
+      if (prevAccountId !== null && state.accountId !== null && prevAccountId !== state.accountId) {
+        clearAccountScopedState();
+      } else if (prevViewKey !== null && state.viewKey !== null && prevViewKey !== state.viewKey) {
+        accountEpoch += 1;
+        cancelActiveRun();
+        cancelActiveWrite();
+        outputOriginFence = null;
+      } else if (state.revocationLatched) {
+        cancelActiveRun();
+        cancelActiveWrite();
+      }
+      syncActionButtons();
     },
   });
 
@@ -674,11 +981,15 @@ export function mountSiyuanOverlayApp(
     closeDrawer,
     getMode: () => activeMode,
     getOutputText: () => outputText,
+    isRevocationLatched: () => revocationLatched,
     destroy: () => {
       destroyed = true;
       cancelActiveRun();
+      cancelActiveWrite();
       detachLifecycle();
       window.removeEventListener('keydown', handleKeydown);
+      window.removeEventListener('beforeunload', handleWindowUnload);
+      window.removeEventListener('pagehide', handleWindowUnload);
       mountPoint.replaceChildren();
     },
   };

@@ -11,7 +11,11 @@ import {
   SiyuanBackend,
   stripElectronFromUserAgent,
 } from './backend.js';
-import { SiyuanKnowledgeCompanion } from './knowledge-companion.js';
+import {
+  SiyuanHostSessionCoordinator,
+  SiyuanWriteFenceError,
+  type SiyuanWriteRequestFence,
+} from './session-lifecycle.js';
 
 declare const __NIMI_ELECTRON_PRODUCTION__: boolean;
 
@@ -56,12 +60,48 @@ const developmentRendererUrl = readDevelopmentRendererUrl();
 const rendererUrl = developmentRendererUrl || productionRendererUrl;
 const allowedRendererUrls = [rendererUrl];
 
-let resettingRenderer = false;
-let quitting = false;
 let shutdownCompleted = false;
-let backend: SiyuanBackend | undefined;
-let knowledgeCompanion: SiyuanKnowledgeCompanion | undefined;
 const allowedWindowWebContentsIds = new Set<number>();
+
+const coordinator = new SiyuanHostSessionCoordinator<SiyuanBackend>({
+  createBackend: () => {
+    const instance = new SiyuanBackend({
+      appRoot,
+      userDataDir: app.getPath('userData'),
+      packaged: IS_PRODUCTION_BUNDLE,
+    });
+    void instance.waitForReady().then(
+      (info) => {
+        process.stdout.write(
+          `[siyuan-kernel] Ready v${info.version} on ${info.origin} (pid=${info.pid}, workspace=${info.workspaceDir})\n`,
+        );
+      },
+      (error: unknown) => {
+        process.stderr.write(`[siyuan-kernel] ${error instanceof Error ? error.message : String(error)}\n`);
+      },
+    );
+    return instance;
+  },
+  destroyWindows: () => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.destroy();
+    }
+  },
+  createWindow: async () => {
+    await createMainWindow();
+  },
+  recreateWindowOnInvalidation: true,
+  onCompanionError: (error) => {
+    process.stderr.write(
+      `[siyuan-knowledge-companion] ${error instanceof Error ? error.message : 'Unavailable'}\n`,
+    );
+  },
+  onResetError: (error) => {
+    process.stderr.write(
+      `[nimi-app-session-reset] ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+  },
+});
 
 app.setName('SiYuan');
 if (process.platform === 'win32') {
@@ -130,14 +170,38 @@ function setHeaderCaseInsensitive(headers: Record<string, string>, name: string,
   headers[name] = value;
 }
 
-async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<Response> {
-  if (!backend) {
-    return jsonApiResponse({ ok: false, error: 'Embedded SiYuan Go kernel is not running.' }, 503);
+function parseWriteRequestFence(raw: unknown): SiyuanWriteRequestFence | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
   }
+  const record = raw as Record<string, unknown>;
+  return {
+    sessionEpoch: typeof record.sessionEpoch === 'number' && Number.isSafeInteger(record.sessionEpoch)
+      ? record.sessionEpoch
+      : undefined,
+    windowEpoch: typeof record.windowEpoch === 'number' && Number.isSafeInteger(record.windowEpoch)
+      ? record.windowEpoch
+      : undefined,
+    backendInstanceId: typeof record.backendInstanceId === 'string' && record.backendInstanceId.trim()
+      ? record.backendInstanceId.trim()
+      : undefined,
+    workspaceDir: typeof record.workspaceDir === 'string' && record.workspaceDir.trim()
+      ? record.workspaceDir.trim()
+      : undefined,
+    expectedNotebookId: typeof record.expectedNotebookId === 'string' && record.expectedNotebookId.trim()
+      ? record.expectedNotebookId.trim()
+      : undefined,
+    expectedParentBlockId: typeof record.expectedParentBlockId === 'string' && record.expectedParentBlockId.trim()
+      ? record.expectedParentBlockId.trim()
+      : undefined,
+  };
+}
 
+async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<Response> {
   try {
     if (pathname === '/api/nimi-siyuan/runtime-info' && request.method === 'GET') {
-      const info = await backend.waitForReady();
+      const activeBackend = await coordinator.ensureBackendForRenderer();
+      const info = await activeBackend.waitForReady();
       return jsonApiResponse({
         ok: true,
         appUrl: info.appUrl,
@@ -145,14 +209,22 @@ async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<
         port: info.port,
         version: info.version,
         workspaceDir: info.workspaceDir,
+        writeFence: coordinator.getWriteFenceToken(),
       });
     }
 
+    const activeBackend = coordinator.getBackend();
+    if (!activeBackend) {
+      return jsonApiResponse({ ok: false, error: 'Embedded SiYuan Go kernel is not running.' }, 503);
+    }
+    const requestSignal = coordinator.createRequestSignal(request.signal);
+
     if (pathname === '/api/nimi-siyuan/knowledge-snapshot' && request.method === 'GET') {
-      const snapshot = await backend.getKnowledgeSnapshot(request.signal);
+      const snapshot = await activeBackend.getKnowledgeSnapshot(requestSignal);
       return jsonApiResponse({
         ok: true,
         ...snapshot,
+        writeFence: coordinator.getWriteFenceToken(),
       });
     }
 
@@ -167,7 +239,7 @@ async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<
       const notebookId = typeof body?.notebookId === 'string' && body.notebookId.trim() ? body.notebookId.trim() : undefined;
       const blockType = typeof body?.blockType === 'string' && body.blockType.trim() ? body.blockType.trim() : undefined;
       const limit = typeof body?.limit === 'number' && Number.isFinite(body.limit) ? body.limit : 24;
-      const blocks = await backend.searchBlocks({ query, notebookId, blockType, limit }, request.signal);
+      const blocks = await activeBackend.searchBlocks({ query, notebookId, blockType, limit }, requestSignal);
       return jsonApiResponse({ ok: true, blocks });
     }
 
@@ -176,7 +248,7 @@ async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<
       if (typeof body?.stmt !== 'string' || !body.stmt.trim()) {
         return jsonApiResponse({ ok: false, error: 'A read-only SELECT statement is required.' }, 400);
       }
-      const rows = await backend.querySql(body.stmt, request.signal);
+      const rows = await activeBackend.querySql(body.stmt, requestSignal);
       return jsonApiResponse({ ok: true, rows });
     }
 
@@ -185,7 +257,7 @@ async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<
       if (typeof body?.docId !== 'string' || !isValidSiyuanId(body.docId.trim())) {
         return jsonApiResponse({ ok: false, error: 'Valid SiYuan document ID is required.' }, 400);
       }
-      const exported = await backend.exportDocMarkdown(body.docId.trim(), request.signal);
+      const exported = await activeBackend.exportDocMarkdown(body.docId.trim(), requestSignal);
       return jsonApiResponse({ ok: true, ...exported });
     }
 
@@ -196,16 +268,54 @@ async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<
         parentBlockId?: unknown;
         title?: unknown;
         markdown?: unknown;
+        fence?: unknown;
       } | null;
       if (typeof body?.markdown !== 'string' || !body.markdown.trim()) {
         return jsonApiResponse({ ok: false, error: 'Markdown content is required.' }, 400);
       }
       const mode = body.mode === 'append' ? 'append' : 'create';
+      const requestedNotebookId = typeof body.notebookId === 'string' && body.notebookId.trim()
+        ? body.notebookId.trim()
+        : undefined;
+      const requestedParentBlockId = typeof body.parentBlockId === 'string' && body.parentBlockId.trim()
+        ? body.parentBlockId.trim()
+        : undefined;
+      const fence = parseWriteRequestFence(body.fence);
+
+      const { backend: fencedBackend, signal: writeSignal, verifyStillValid } = coordinator.assertWriteFence(
+        fence,
+        {
+          mode,
+          notebookId: requestedNotebookId,
+          parentBlockId: requestedParentBlockId,
+        },
+        request.signal,
+      );
+
       if (mode === 'append') {
-        if (typeof body.parentBlockId !== 'string' || !isValidSiyuanId(body.parentBlockId.trim())) {
+        if (!requestedParentBlockId || !isValidSiyuanId(requestedParentBlockId)) {
           return jsonApiResponse({ ok: false, error: 'Valid target document or block ID is required for append.' }, 400);
         }
-        const appended = await backend.appendBlock(body.parentBlockId.trim(), body.markdown, request.signal);
+        const expectedNotebook = fence?.expectedNotebookId ?? requestedNotebookId;
+        if (expectedNotebook) {
+          if (!isValidSiyuanId(expectedNotebook)) {
+            return jsonApiResponse({ ok: false, error: 'Invalid expected notebook ID in write fence.' }, 400);
+          }
+          try {
+            await fencedBackend.assertBlockInNotebook(requestedParentBlockId, expectedNotebook, writeSignal);
+          } catch (error) {
+            return jsonApiResponse(
+              {
+                ok: false,
+                reasonCode: 'WRITE_FENCE_MISMATCH',
+                error: error instanceof Error ? error.message : 'Target block does not belong to expected notebook.',
+              },
+              409,
+            );
+          }
+        }
+        verifyStillValid();
+        const appended = await fencedBackend.appendBlock(requestedParentBlockId, body.markdown, writeSignal);
         return jsonApiResponse({
           ok: true,
           mode: 'append',
@@ -214,15 +324,23 @@ async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<
         });
       }
 
-      const requestedNotebookId = typeof body.notebookId === 'string' && body.notebookId.trim()
-        ? body.notebookId.trim()
-        : undefined;
-      const notebook = await backend.ensureWritableNotebook(requestedNotebookId, request.signal);
+      const notebook = await fencedBackend.ensureWritableNotebook(requestedNotebookId, writeSignal);
+      if (fence?.expectedNotebookId && notebook.id !== fence.expectedNotebookId) {
+        return jsonApiResponse(
+          {
+            ok: false,
+            reasonCode: 'WRITE_FENCE_MISMATCH',
+            error: 'Target notebook changed before document creation.',
+          },
+          409,
+        );
+      }
       const rawTitle = typeof body.title === 'string' && body.title.trim()
         ? body.title.trim()
         : `Copilot Note ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
       const docPath = normalizeDocPath(`/${rawTitle}`);
-      const docId = await backend.createDocWithMd(notebook.id, docPath, body.markdown, request.signal);
+      verifyStillValid();
+      const docId = await fencedBackend.createDocWithMd(notebook.id, docPath, body.markdown, writeSignal);
       return jsonApiResponse({
         ok: true,
         mode: 'create',
@@ -234,12 +352,24 @@ async function handleNimiSiyuanApi(pathname: string, request: Request): Promise<
     }
 
     if (pathname === '/api/nimi-siyuan/open-workspace-dir' && request.method === 'POST') {
-      await shell.openPath(backend.getWorkspaceDir());
-      return jsonApiResponse({ ok: true, workspaceDir: backend.getWorkspaceDir() });
+      await shell.openPath(activeBackend.getWorkspaceDir());
+      return jsonApiResponse({ ok: true, workspaceDir: activeBackend.getWorkspaceDir() });
     }
 
     return jsonApiResponse({ ok: false, error: 'Unknown SiYuan host API endpoint.' }, 404);
   } catch (error) {
+    if (error instanceof SiyuanWriteFenceError) {
+      return jsonApiResponse(
+        { ok: false, reasonCode: error.reasonCode, error: error.message },
+        error.status,
+      );
+    }
+    if (error instanceof Error && error.name === 'AbortError') {
+      return jsonApiResponse(
+        { ok: false, reasonCode: 'WRITE_FENCE_ABORTED', error: 'Request aborted due to window or session change.' },
+        409,
+      );
+    }
     return jsonApiResponse(
       { ok: false, error: error instanceof Error ? error.message : 'SiYuan host API request failed.' },
       400,
@@ -253,28 +383,14 @@ void app.whenReady().then(async () => {
   }
 
   const renderer = new URL(rendererUrl);
-  backend = new SiyuanBackend({
-    appRoot,
-    userDataDir: app.getPath('userData'),
-    packaged: IS_PRODUCTION_BUNDLE,
-  });
-  void backend.waitForReady().then(
-    (info) => {
-      process.stdout.write(
-        `[siyuan-kernel] Ready v${info.version} on ${info.origin} (pid=${info.pid}, workspace=${info.workspaceDir})\n`,
-      );
-    },
-    (error: unknown) => {
-      process.stderr.write(`[siyuan-kernel] ${error instanceof Error ? error.message : String(error)}\n`);
-    },
-  );
+  coordinator.startInitialBackend();
 
   // Inject the main-process-owned SiYuan session cookie and desktop browser headers ONLY for
   // our own BrowserWindow talking to our spawned 127.0.0.1 SiYuan kernel (both HTTP and native WebSocket /ws).
   session.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: ['http://127.0.0.1:*/*', 'ws://127.0.0.1:*/*'] },
     (details, callback) => {
-      const activeBackend = backend;
+      const activeBackend = coordinator.getBackend();
       const kernelHost = activeBackend?.getHost();
       const sessionCookie = activeBackend?.getSessionCookiePair();
       const parsed = safeParseUrl(details.url);
@@ -315,33 +431,23 @@ void app.whenReady().then(async () => {
     assetMediaPlatform: { protocol, webRequest: session.defaultSession.webRequest, webContents },
     ipcMain,
     onSessionReady: (services) => {
-      knowledgeCompanion?.stop();
-      if (!backend) {
-        return;
-      }
-      const nextCompanion = new SiyuanKnowledgeCompanion(services.integration, backend);
-      knowledgeCompanion = nextCompanion;
-      void nextCompanion.serve().catch((error: unknown) => {
-        process.stderr.write(
-          `[siyuan-knowledge-companion] ${error instanceof Error ? error.message : 'Unavailable'}\n`,
-        );
-      });
+      void coordinator.handleSessionReady(services);
     },
-    onSessionInvalidated: () => {
-      knowledgeCompanion?.stop();
-      knowledgeCompanion = undefined;
-      resetAccountScopedRenderer();
+    onSessionInvalidated: (cause) => {
+      // Unconditional teardown: zero cause.retryable retention; stops SiYuan kernel cleanly.
+      void coordinator.handleSessionInvalidated(cause);
     },
   });
 
   protocol.handle(renderer.protocol.slice(0, -1), async (request) => {
     const url = new URL(request.url);
+    const activeBackend = coordinator.getBackend();
 
     // In dev mode (http://), pass requests for the embedded SiYuan loopback kernel directly through
     // with the authenticated session cookie and same-origin fetch metadata.
-    if (developmentRendererUrl && backend?.getHost() && url.host === backend.getHost()) {
-      const sessionCookie = backend.getSessionCookiePair();
-      const kernelOrigin = backend.getOrigin();
+    if (developmentRendererUrl && activeBackend?.getHost() && url.host === activeBackend.getHost()) {
+      const sessionCookie = activeBackend.getSessionCookiePair();
+      const kernelOrigin = activeBackend.getOrigin();
       if (sessionCookie && kernelOrigin) {
         const forwardedHeaders = new Headers(request.headers);
         forwardedHeaders.set('Cookie', mergeSiyuanCookieHeader(request.headers.get('cookie') ?? undefined, sessionCookie));
@@ -390,51 +496,28 @@ void app.whenReady().then(async () => {
 
   await createMainWindow();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (BrowserWindow.getAllWindows().length === 0 && !coordinator.isResettingRenderer()) {
       void createMainWindow();
     }
   });
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin' && !resettingRenderer && BrowserWindow.getAllWindows().length === 0) {
+  if (process.platform !== 'darwin' && !coordinator.isResettingRenderer() && BrowserWindow.getAllWindows().length === 0) {
     app.quit();
   }
 });
 
 app.on('before-quit', (event) => {
-  quitting = true;
-  knowledgeCompanion?.stop();
-  knowledgeCompanion = undefined;
-  const activeBackend = backend;
-  if (!activeBackend || shutdownCompleted) {
+  if (shutdownCompleted) {
     return;
   }
   event.preventDefault();
-  backend = undefined;
-  void activeBackend.stop().finally(() => {
+  void coordinator.shutdown().finally(() => {
     shutdownCompleted = true;
     app.exit(0);
   });
 });
-
-function resetAccountScopedRenderer(): void {
-  const windows = BrowserWindow.getAllWindows();
-  if (quitting || windows.length === 0) {
-    return;
-  }
-  resettingRenderer = true;
-  try {
-    for (const win of windows) {
-      win.destroy();
-    }
-    void createMainWindow().catch((error: unknown) => {
-      process.stderr.write(`[nimi-app-session-reset] ${error instanceof Error ? error.message : String(error)}\n`);
-    });
-  } finally {
-    resettingRenderer = false;
-  }
-}
 
 async function createMainWindow(): Promise<void> {
   const renderer = new URL(rendererUrl);
@@ -456,15 +539,29 @@ async function createMainWindow(): Promise<void> {
 
   const wcId = win.webContents.id;
   allowedWindowWebContentsIds.add(wcId);
+  coordinator.registerWindow(wcId);
+
+  win.on('focus', () => {
+    coordinator.notifyWindowFocused(wcId);
+  });
+  win.webContents.on('did-start-navigation', (event) => {
+    if (event.isMainFrame) {
+      coordinator.notifyWindowReload(wcId);
+    }
+  });
+  win.webContents.on('render-process-gone', () => {
+    coordinator.unregisterWindow(wcId);
+  });
   win.on('closed', () => {
     allowedWindowWebContentsIds.delete(wcId);
+    coordinator.unregisterWindow(wcId);
   });
 
   chromeHost.bindWindow(win);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     const parsed = safeParseUrl(url);
-    const backendOrigin = backend?.getOrigin();
+    const backendOrigin = coordinator.getBackend()?.getOrigin();
     if (parsed && parsed.origin !== renderer.origin && (!backendOrigin || parsed.origin !== backendOrigin) && isSafeExternalUrl(url)) {
       void shell.openExternal(url);
     }
@@ -494,7 +591,7 @@ async function createMainWindow(): Promise<void> {
       event.preventDefault();
       return;
     }
-    const backendOrigin = backend?.getOrigin();
+    const backendOrigin = coordinator.getBackend()?.getOrigin();
     const isEmbeddedSiyuan = Boolean(backendOrigin && parsed.origin === backendOrigin);
     if (!isEmbeddedSiyuan) {
       event.preventDefault();

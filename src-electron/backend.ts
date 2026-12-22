@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import net from 'node:net';
@@ -289,7 +289,30 @@ async function waitForKernelBootReady(
   throw new Error(`SiYuan kernel did not reach bootProgress=100 at ${bootUrl} within ${timeoutMs}ms.`);
 }
 
+export interface SiyuanBlockLocation {
+  readonly id: string;
+  readonly box: string;
+  readonly root_id: string;
+}
+
+export interface SiyuanBacklinkDocItem {
+  readonly id?: string;
+  readonly box?: string;
+  readonly hpath?: string;
+  readonly name?: string;
+  readonly blocks?: readonly unknown[];
+}
+
+export interface SiyuanBacklinkList {
+  readonly box: string;
+  readonly backlinks: readonly SiyuanBacklinkDocItem[];
+  readonly linkRefsCount: number;
+  readonly backmentions: readonly SiyuanBacklinkDocItem[];
+  readonly mentionsCount: number;
+}
+
 export class SiyuanBackend {
+  private readonly instanceId = randomUUID();
   private child?: ChildProcessWithoutNullStreams;
   private lifetime = new AbortController();
   private ready: Promise<SiyuanReadyInfo>;
@@ -331,6 +354,10 @@ export class SiyuanBackend {
       return path.join(resourcesPath, 'siyuan-runtime');
     }
     return path.join(this.options.appRoot, 'app');
+  }
+
+  getInstanceId(): string {
+    return this.instanceId;
   }
 
   getWorkspaceDir(): string {
@@ -685,6 +712,119 @@ export class SiyuanBackend {
     };
   }
 
+  async updateBlock(
+    blockId: string,
+    markdown: string,
+    signal?: AbortSignal,
+  ): Promise<{ readonly blockId: string }> {
+    if (!isValidSiyuanId(blockId)) {
+      throw new Error('Invalid SiYuan block ID.');
+    }
+    await this.callKernelApi<unknown>(
+      '/api/block/updateBlock',
+      {
+        id: blockId,
+        dataType: 'markdown',
+        data: markdown,
+      },
+      signal,
+    );
+    return { blockId };
+  }
+
+  async getBlockKramdown(
+    blockId: string,
+    signal?: AbortSignal,
+  ): Promise<{ readonly id: string; readonly kramdown: string }> {
+    if (!isValidSiyuanId(blockId)) {
+      throw new Error('Invalid SiYuan block ID.');
+    }
+    const data = await this.callKernelApi<{ id?: string; kramdown?: string }>(
+      '/api/block/getBlockKramdown',
+      { id: blockId },
+      signal,
+    );
+    return {
+      id: data?.id ?? blockId,
+      kramdown: data?.kramdown ?? '',
+    };
+  }
+
+  async getBacklinks(
+    defBlockId: string,
+    signal?: AbortSignal,
+  ): Promise<SiyuanBacklinkList> {
+    if (!isValidSiyuanId(defBlockId)) {
+      throw new Error('Invalid SiYuan block ID.');
+    }
+    const data = await this.callKernelApi<{
+      box?: string;
+      backlinks?: SiyuanBacklinkDocItem[];
+      linkRefsCount?: number;
+      backmentions?: SiyuanBacklinkDocItem[];
+      mentionsCount?: number;
+    } | null>(
+      '/api/ref/getBacklink2',
+      {
+        id: defBlockId,
+        k: '',
+        mk: '',
+      },
+      signal,
+    );
+    return {
+      box: typeof data?.box === 'string' ? data.box : '',
+      backlinks: Array.isArray(data?.backlinks) ? data.backlinks : [],
+      linkRefsCount: typeof data?.linkRefsCount === 'number' ? data.linkRefsCount : 0,
+      backmentions: Array.isArray(data?.backmentions) ? data.backmentions : [],
+      mentionsCount: typeof data?.mentionsCount === 'number' ? data.mentionsCount : 0,
+    };
+  }
+
+  async getBlockLocation(
+    blockId: string,
+    signal?: AbortSignal,
+  ): Promise<SiyuanBlockLocation | null> {
+    if (!isValidSiyuanId(blockId)) {
+      throw new Error('Invalid SiYuan block ID.');
+    }
+    const rows = await this.querySql<SiyuanBlockLocation>(
+      `SELECT id, box, root_id FROM blocks WHERE id = '${blockId}' LIMIT 1`,
+      signal,
+    );
+    return rows[0] ?? null;
+  }
+
+  async assertBlockInNotebook(
+    blockId: string,
+    expectedNotebookId: string,
+    signal?: AbortSignal,
+  ): Promise<SiyuanBlockLocation> {
+    if (!isValidSiyuanId(blockId)) {
+      throw new Error('Invalid SiYuan target block ID.');
+    }
+    if (!isValidSiyuanId(expectedNotebookId)) {
+      throw new Error('Invalid SiYuan expected notebook ID.');
+    }
+    const maxAttempts = 10;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      signal?.throwIfAborted();
+      const location = await this.getBlockLocation(blockId, signal);
+      if (location) {
+        if (location.box !== expectedNotebookId) {
+          throw new Error(
+            `Write fence mismatch: block "${blockId}" belongs to notebook "${location.box}", not expected notebook "${expectedNotebookId}".`,
+          );
+        }
+        return location;
+      }
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    throw new Error(`Write fence verification failed: target block "${blockId}" was not found in notebook "${expectedNotebookId}".`);
+  }
+
   async exportDocMarkdown(
     docId: string,
     signal?: AbortSignal,
@@ -755,6 +895,15 @@ export class SiyuanBackend {
     const origin = this.activeInfo?.origin;
     const cookiePair = this.sessionCookiePair;
 
+    // Immediately abort all in-flight kernel calls and revoke active endpoints/cookies
+    // BEFORE waiting on graceful kernel shutdown so zero stale writes can slip through.
+    if (!this.lifetime.signal.aborted) {
+      this.lifetime.abort();
+    }
+    this.activeInfo = undefined;
+    this.sessionCookiePair = undefined;
+    this.child = undefined;
+
     // Attempt graceful SiYuan kernel shutdown first so SQLite WAL and index queues flush cleanly.
     if (child && child.exitCode === null && origin && cookiePair) {
       try {
@@ -772,13 +921,6 @@ export class SiyuanBackend {
         // Fallback to process termination below.
       }
     }
-
-    if (!this.lifetime.signal.aborted) {
-      this.lifetime.abort();
-    }
-    this.activeInfo = undefined;
-    this.sessionCookiePair = undefined;
-    this.child = undefined;
 
     if (!child || child.exitCode !== null) {
       return;
