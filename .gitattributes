@@ -9,3 +9,4 @@ app/stage/protyle/** linguist-vendored
 *.go   text eol=lf
 /kernel/memory/testdata/*.md text eol=lf
 /scripts/docker-onnx-build.sh text eol=lf
+LICENSE -text
